@@ -5769,6 +5769,28 @@ window.completeRecoveryAction=async()=>{
 };
 
 
+// 📊 EVALUAR HP - SIEMPRE CON UMBRALES INDIVIDUALES
+async function evaluateHpForIndividual(person, todayXP) {
+  // Los umbrales de HP son SIEMPRE individuales, sin importar racha pareja
+  const INDIVIDUAL_PERFECT = 70;
+  const INDIVIDUAL_GOOD = 50;
+  const INDIVIDUAL_NEUTRAL = 20;
+  
+  let result;
+  if (todayXP >= INDIVIDUAL_PERFECT) {
+    result = 'perfect';
+  } else if (todayXP >= INDIVIDUAL_GOOD) {
+    result = 'good';
+  } else if (todayXP >= INDIVIDUAL_NEUTRAL) {
+    result = 'neutral';
+  } else {
+    result = 'bad';
+  }
+  
+  console.log(`   💚 HP INDIVIDUAL: ${todayXP} XP → ${result.toUpperCase()} (umbrales: 70/50/20)`);
+  return { result };
+}
+
 async function applyDayHp(person,streakResult){
   console.log(`🏥 [DEBUG] applyDayHp llamada para [${person}]`);
   console.log(`   streakResult=${JSON.stringify(streakResult)}, dead=${hpDead[person]}, travel=${travelMode[person]}`);
@@ -5788,15 +5810,19 @@ async function applyDayHp(person,streakResult){
   
   console.log(`   ✅ Validaciones OK, aplicando...`);
   
+  // 💚 RE-EVALUAR HP CON UMBRALES INDIVIDUALES (siempre)
+  const xpThatDay = streakResult.data?.todayXP || 0;
+  const hpResult = await evaluateHpForIndividual(person, xpThatDay);
+  
   let delta=0;
   let reason='';
-  if(streakResult.result==='perfect'){
+  if(hpResult.result==='perfect'){
     delta=HP_GAIN_PERFECT;
     reason='Día perfecto (70+ XP)';
-  }else if(streakResult.result==='good'){
+  }else if(hpResult.result==='good'){
     delta=HP_GAIN_GOOD;
     reason='Día bueno (50-69 XP)';
-  }else if(streakResult.result==='neutral'){
+  }else if(hpResult.result==='neutral'){
     delta=-HP_LOSS_NEUTRAL;
     reason='Día neutral (20-49 XP)';
   }else{
