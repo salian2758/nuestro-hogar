@@ -5084,6 +5084,9 @@ window.fulfillPending=async(id)=>{
 const STREAK_NEUTRAL_MIN=15;
 const STREAK_GOOD_MIN=40;
 const STREAK_PERFECT_MIN=65;
+// Dias enteros sin actividad restan como un dia malo, pero solo los posteriores a esta fecha
+// (arranque limpio tras el paron). El modo viaje/vacaciones los protege.
+const HP_GAP_START=new Date(2026,11,6);
 const STREAK_MIN_DAILY_XP=STREAK_GOOD_MIN; // alias por compatibilidad con código existente
 
 function dateStrToDate(str){
@@ -5353,6 +5356,9 @@ function closeOutPastDays(data,today,goodMin,neutralMin,perfectMin){
   console.log(`   ÚLTIMO DÍA: ${lastResult.result} (XP: ${data.todayXP||0})`);
   
   let gapDays=daysBetween(data.lastDate,today)-1;
+  let missingDays=0;
+  { const base=dateStrToDate(data.lastDate);
+    for(let k=1;k<=gapDays;k++){const d=new Date(base);d.setDate(base.getDate()+k);if(d>=HP_GAP_START)missingDays++;} }
   console.log(`   Días vacíos intermedios: ${gapDays}`);
   let gapCount=0;
   while(gapDays>0){
@@ -5363,7 +5369,7 @@ function closeOutPastDays(data,today,goodMin,neutralMin,perfectMin){
   if(gapCount>0) console.log(`   Se rellenaron ${gapCount} días como "malo"`);
   
   // Día que se está cerrando: applyDayHp lo necesita para sumar su XP
-  return {...lastResult,day:data.lastDate};
+  return {...lastResult,day:data.lastDate,missingDays};
 }
 
 function finalizeDayResult(data,xpThatDay,goodMin,neutralMin,perfectMin){
@@ -5819,6 +5825,11 @@ async function applyDayHp(person,streakResult){
   }else{
     delta=-HP_LOSS_BAD;
     reason=`Día malo (<${STREAK_NEUTRAL_MIN} XP)`;
+  }
+  const missing = streakResult.missingDays || 0;
+  if(missing>0){
+    delta -= HP_LOSS_BAD*missing;
+    reason += ` + ${missing} día${missing>1?'s':''} sin actividad (−${HP_LOSS_BAD*missing})`;
   }
   console.log(`   📌 APLICANDO: ${streakResult.result.toUpperCase()} → ${delta>0?'+':''}${delta} HP (${reason})`);
   
