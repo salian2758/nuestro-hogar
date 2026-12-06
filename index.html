@@ -5174,7 +5174,7 @@ async function getHpHistory(person, days = 30) {
     cutoff.setDate(cutoff.getDate() - days);
     const filtered = {};
     for (const [dateStr, hp] of Object.entries(data)) {
-      const date = new Date(dateStr);
+      const date = dateStrToDate(dateStr);
       if (date >= cutoff) filtered[dateStr] = hp;
     }
     return filtered;
@@ -5186,18 +5186,10 @@ async function renderHpChart(person) {
   if (!container) return;
   let history = await getHpHistory(person, 30);
   if (!history || Object.keys(history).length === 0) {
-    const today = new Date();
-    history = {};
-    for (let i = 29; i >= 0; i--) {
-      const d = new Date(today);
-      d.setDate(d.getDate() - i);
-      const dateStr = d.toLocaleDateString('es-ES');
-      const baseHp = 50 + Math.sin(i / 5) * 15;
-      const hp = Math.round(baseHp + Math.random() * 20);
-      history[dateStr] = Math.max(10, Math.min(100, hp));
-    }
+    container.innerHTML = '<div style="font-size:12px;color:var(--text2);text-align:center;padding:16px;">Aún no hay datos: la gráfica se irá rellenando cada día.</div>';
+    return;
   }
-  const sorted = Object.entries(history).sort((a, b) => new Date(a[0]) - new Date(b[0])).map(([date, hp]) => ({ date: new Date(date).toLocaleDateString('es-ES', { month: 'short', day: 'numeric' }), hp }));
+  const sorted = Object.entries(history).sort((a, b) => dateStrToDate(a[0]) - dateStrToDate(b[0])).map(([date, hp]) => ({ date: dateStrToDate(date).toLocaleDateString('es-ES', { month: 'short', day: 'numeric' }), hp }));
   const maxHp = 100;
   const minHp = Math.min(...sorted.map(d => d.hp), 30);
   const height = 180;
