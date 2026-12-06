@@ -24,8 +24,8 @@ body[data-app-theme="pulido"]{
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
 body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',sans-serif;max-width:430px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;overflow:hidden;position:fixed;width:100%;top:0;left:0;right:0;bottom:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
 input,textarea{-webkit-user-select:text;user-select:text;}
-.screen{display:none;flex:1;min-height:0;flex-direction:column;overflow-y:scroll;padding-bottom:calc(90px + env(safe-area-inset-bottom,0px));-webkit-overflow-scrolling:touch;overflow-x:hidden;}
-.screen.active{display:flex;}
+.screen{display:none;flex:1;flex-direction:column;overflow-y:scroll;padding-bottom:calc(90px + env(safe-area-inset-bottom,0px));-webkit-overflow-scrolling:touch;overflow-x:hidden;}
+.screen.active{display:flex;height:var(--screen-h,calc(100vh - 180px));}
 
 /* AUTH */
 #auth-screen{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px;z-index:200;}
@@ -5093,6 +5093,15 @@ const STREAK_PERFECT_MIN=60;
 const HP_GAP_START=new Date(2026,11,6);
 const STREAK_MIN_DAILY_XP=STREAK_GOOD_MIN; // alias por compatibilidad con código existente
 
+// Altura real de las pantallas: lo que queda de ventana bajo la cabecera (que cambia de tamaño)
+function fitScreens(){
+  const h=document.getElementById('main-header');if(!h)return;
+  const b=h.getBoundingClientRect().bottom;
+  if(b>0)document.documentElement.style.setProperty('--screen-h',Math.max(200,Math.floor(window.innerHeight-b))+'px');
+}
+window.addEventListener('resize',fitScreens);
+window.addEventListener('orientationchange',()=>setTimeout(fitScreens,300));
+(function(){const h=document.getElementById('main-header');if(h&&window.ResizeObserver)new ResizeObserver(fitScreens).observe(h);setTimeout(fitScreens,500);setTimeout(fitScreens,2000);})();
 function dateStrToDate(str){
   // 'es-ES' da formato dd/mm/yyyy — lo convertimos a Date real para poder restar días
   const [d,m,y]=str.split('/').map(Number);
