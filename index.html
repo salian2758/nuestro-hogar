@@ -2427,6 +2427,7 @@ async function finishInit(){
     snap.forEach(d=>window._trash.push({...d.data(),id:d.id}));
     renderTrash();
   });
+  window._initListenersOn=true;
   // Auto-reset check LAST (after listeners are set up)
   checkWeeklyReset();
 }
@@ -7168,7 +7169,18 @@ onAuthStateChanged(auth,async user=>{
     document.getElementById('quick-add-btn').style.display='';
     document.querySelectorAll('.screen').forEach(s=>{s.style.display='';});
     window.goTo('hoy',document.querySelector('.nb'));
-    await initData();
+    // Arranque con reintentos: si una lectura a Firebase falla (mala cobertura, etc.)
+    // antes, el arranque se cortaba en silencio y la app se quedaba sin cargar.
+    let initOk=false;
+    for(let i=0;i<3&&!initOk;i++){
+      try{await initData();initOk=true;}
+      catch(e){
+        console.error('initData falló (intento '+(i+1)+')',e);
+        if(window._initListenersOn)break; // ya enganchó los listeners: no repetir
+        await new Promise(r=>setTimeout(r,1500*(i+1)));
+      }
+    }
+    if(!initOk)showToast('⚠️ No se pudo cargar. Cierra y vuelve a abrir la app.');
     handleShortcutNavigation();
     requestNotificationPermission();
     updateHpBadge();
