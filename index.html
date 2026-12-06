@@ -5123,7 +5123,7 @@ async function updateStreak(person,xpEarnedNow){
   if(data.lastDate&&data.lastDate!==today){
     console.log(`📅 [${person}] Cambio de día detectado: ${data.lastDate} → ${today}`);
     const res=closeOutPastDays(data,today,STREAK_GOOD_MIN,STREAK_NEUTRAL_MIN,70);
-    console.log(`   Evaluando día anterior: ${res.result} (${res.data.todayXP} XP)`);
+    console.log(`   Evaluando día anterior: ${res.result}`);
     await applyStreakXpReward(person,res);
     await applyDayHp(person,res);
   }else{
@@ -5378,7 +5378,8 @@ function closeOutPastDays(data,today,goodMin,neutralMin,perfectMin){
   }
   if(gapCount>0) console.log(`   Se rellenaron ${gapCount} días como "malo"`);
   
-  return lastResult;
+  // Día que se está cerrando: applyDayHp lo necesita para sumar su XP
+  return {...lastResult,day:data.lastDate};
 }
 
 function finalizeDayResult(data,xpThatDay,goodMin,neutralMin,perfectMin){
@@ -5811,7 +5812,13 @@ async function applyDayHp(person,streakResult){
   console.log(`   ✅ Validaciones OK, aplicando...`);
   
   // 💚 RE-EVALUAR HP CON UMBRALES INDIVIDUALES (siempre)
-  const xpThatDay = streakResult.data?.todayXP || 0;
+  // La fuente de verdad es el historial de ese día (vale para ambos móviles)
+  const daySnap = await getDocs(query(collection(db,'history'),where('date','==',streakResult.day)));
+  let xpThatDay = 0;
+  daySnap.forEach(d=>{
+    const h=d.data();
+    xpThatDay += h.xpFor ? (h.xpFor[person]||0) : (h.person===person ? (h.pts||0) : 0);
+  });
   const hpResult = await evaluateHpForIndividual(person, xpThatDay);
   
   let delta=0;
