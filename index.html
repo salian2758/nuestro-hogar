@@ -1335,13 +1335,13 @@ body[data-app-theme="pulido"] .assign-btn{border-radius:10px;font-weight:600;pad
       <!-- Tabla suma/resta -->
       <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:8px;">Qué suma y qué resta</div>
       <div style="background:var(--bg2);border-radius:10px;border:0.5px solid var(--border);overflow:hidden;margin-bottom:14px;font-size:12px;">
-        <div style="display:flex;justify-content:space-between;padding:9px 12px;border-bottom:0.5px solid var(--border);"><span>Día perfecto (100% objetivo)</span><span style="color:#34D399;font-weight:700;">+7 HP</span></div>
-        <div style="display:flex;justify-content:space-between;padding:9px 12px;border-bottom:0.5px solid var(--border);"><span>Día bueno (50+ XP)</span><span style="color:#34D399;font-weight:700;">+4 HP</span></div>
+        <div style="display:flex;justify-content:space-between;padding:9px 12px;border-bottom:0.5px solid var(--border);"><span>Día perfecto (65+ XP)</span><span style="color:#34D399;font-weight:700;">+7 HP</span></div>
+        <div style="display:flex;justify-content:space-between;padding:9px 12px;border-bottom:0.5px solid var(--border);"><span>Día bueno (40–64 XP)</span><span style="color:#34D399;font-weight:700;">+4 HP</span></div>
         <div style="display:flex;justify-content:space-between;padding:9px 12px;border-bottom:0.5px solid var(--border);"><span>Semana buena (≥5 días buenos)</span><span style="color:#34D399;font-weight:700;">+5 HP</span></div>
         <div style="display:flex;justify-content:space-between;padding:9px 12px;border-bottom:0.5px solid var(--border);"><span>De viaje ✈️</span><span style="color:var(--text2);font-weight:700;">sin cambio</span></div>
-        <div style="display:flex;justify-content:space-between;padding:9px 12px;border-bottom:0.5px solid var(--border);"><span>Día neutro (20–49 XP)</span><span style="color:#F87171;font-weight:700;">−3 HP</span></div>
-        <div style="display:flex;justify-content:space-between;padding:9px 12px;border-bottom:0.5px solid var(--border);"><span>Día malo (&lt;20 XP)</span><span style="color:#F87171;font-weight:700;">−8 HP</span></div>
-        <div style="display:flex;justify-content:space-between;padding:9px 12px;"><span>Semana floja (≤2 días buenos)</span><span style="color:#F87171;font-weight:700;">−7 HP</span></div>
+        <div style="display:flex;justify-content:space-between;padding:9px 12px;border-bottom:0.5px solid var(--border);"><span>Día neutro (15–39 XP)</span><span style="color:#F87171;font-weight:700;">−3 HP</span></div>
+        <div style="display:flex;justify-content:space-between;padding:9px 12px;border-bottom:0.5px solid var(--border);"><span>Día malo (&lt;15 XP)</span><span style="color:#F87171;font-weight:700;">−8 HP</span></div>
+        <div style="display:flex;justify-content:space-between;padding:9px 12px;"><span>Cada día sin entrar (sin viaje)</span><span style="color:#F87171;font-weight:700;">−8 HP</span></div>
       </div>
       <!-- Al llegar a 0 -->
       <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:8px;">Al llegar a 0 HP 💀</div>
@@ -2173,6 +2173,7 @@ function createDamageEffect(x, y) {
 const HP_WEEKLY_BONUS=5, HP_WEEKLY_PENALTY=8;
 let hpState={Rafa:HP_INITIAL,María:HP_INITIAL};
 let hpDead={Rafa:false,María:false};
+let hpFairReset=false;let hpNeedsSave=false;
 let hpResurrectionDone={Rafa:{task:false,detail:false},María:{task:false,detail:false}};
 // ──────────────────────────────────────────────────────────────────────────
 let xpState={Rafa:0,María:0};
@@ -2365,7 +2366,14 @@ async function finishInit(){
   xpSnap.forEach(d=>{
     const data=d.data();
     if(d.id==='xp')xpState={Rafa:data.Rafa||0,María:data.María||0};
-    if(d.id==='hp'){hpState={Rafa:data.Rafa!==undefined?data.Rafa:HP_INITIAL,María:data.María!==undefined?data.María:HP_INITIAL};hpDead={Rafa:!!data.deadRafa,María:!!data.deadMaría};hpResurrectionDone={Rafa:{task:!!data.resTaskRafa,detail:!!data.resDetailRafa},María:{task:!!data.resTaskMaría,detail:!!data.resDetailMaría}};}
+    if(d.id==='hp'){hpState={Rafa:data.Rafa!==undefined?data.Rafa:HP_INITIAL,María:data.María!==undefined?data.María:HP_INITIAL};hpDead={Rafa:!!data.deadRafa,María:!!data.deadMaría};hpResurrectionDone={Rafa:{task:!!data.resTaskRafa,detail:!!data.resDetailRafa},María:{task:!!data.resTaskMaría,detail:!!data.resDetailMaría}};
+      // Ajuste único (6-dic-2026): quien resucitó con 100 baja a 80 para igualar la regla nueva
+      hpFairReset=!!data.fairReset1206;
+      if(!hpFairReset){
+        if(!hpDead.Rafa&&hpState.Rafa>HP_INITIAL)hpState.Rafa=HP_INITIAL;
+        hpFairReset=true;hpNeedsSave=true;
+      }
+    }
     if(d.id==='xpWeekly')xpWeekly={Rafa:data.Rafa||0,María:data.María||0};
     if(d.id==='xpMonthly')xpMonthly={Rafa:data.Rafa||0,María:data.María||0};
     if(d.id==='wallet')wallet={Rafa:data.Rafa||0,María:data.María||0};
@@ -2375,6 +2383,7 @@ async function finishInit(){
     if(d.id==='dailyRewardShown')dailyRewardShown={date:data.date||null};
     if(d.id==='groupRotation')groupRotation={mode:data.mode||'manual',assignment:data.assignment||{Rafa:'A',María:'B'},lastRotationKey:data.lastRotationKey||null,intervalNum:data.intervalNum||1,intervalUnit:data.intervalUnit||'semanas'};
   });
+  if(hpNeedsSave){hpNeedsSave=false;await saveHpState();}
   // Datos de tema y offset de nivel por persona
   const metaSnap=await getDocs(collection(db,'users_meta'));
   metaSnap.forEach(d=>{
@@ -5459,7 +5468,7 @@ async function saveHpState(){
   try{
     await setDoc(doc(db,'state','hp'),{
       Rafa:hpState.Rafa,María:hpState.María,
-      deadRafa:hpDead.Rafa,deadMaría:hpDead.María,
+      deadRafa:hpDead.Rafa,deadMaría:hpDead.María,fairReset1206:hpFairReset,
       resTaskRafa:hpResurrectionDone.Rafa.task,resDetailRafa:hpResurrectionDone.Rafa.detail,
       resTaskMaría:hpResurrectionDone.María.task,resDetailMaría:hpResurrectionDone.María.detail,
     });
