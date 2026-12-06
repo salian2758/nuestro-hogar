@@ -5193,7 +5193,16 @@ async function getHpHistory(person, days = 30) {
 async function renderHpChart(person) {
   const container = document.getElementById('vida-chart-container');
   if (!container) return;
-  const history = await getHpHistory(person, 30);
+  try {
+    await _renderHpChartInner(person, container);
+  } catch (e) {
+    console.error('renderHpChart', e);
+    container.innerHTML = '<div style="font-size:12px;color:var(--text2);text-align:center;padding:16px;">No se pudo dibujar la gráfica (' + String((e && e.message) || e).slice(0, 80) + '). Cierra y vuelve a abrir.</div>';
+  }
+}
+
+async function _renderHpChartInner(person, container) {
+  const history = await Promise.race([getHpHistory(person, 30), new Promise(r => setTimeout(() => r({}), 6000))]);
   const DAY = 86400000;
   const today0 = new Date(); today0.setHours(0, 0, 0, 0);
   const start = today0.getTime() - 29 * DAY; // ventana fija: hoy y los 29 días anteriores
