@@ -1335,11 +1335,11 @@ body[data-app-theme="pulido"] .assign-btn{border-radius:10px;font-weight:600;pad
       <!-- Tabla suma/resta -->
       <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:8px;">Qué suma y qué resta</div>
       <div style="background:var(--bg2);border-radius:10px;border:0.5px solid var(--border);overflow:hidden;margin-bottom:14px;font-size:12px;">
-        <div style="display:flex;justify-content:space-between;padding:9px 12px;border-bottom:0.5px solid var(--border);"><span>Día perfecto (65+ XP)</span><span style="color:#34D399;font-weight:700;">+7 HP</span></div>
-        <div style="display:flex;justify-content:space-between;padding:9px 12px;border-bottom:0.5px solid var(--border);"><span>Día bueno (40–64 XP)</span><span style="color:#34D399;font-weight:700;">+4 HP</span></div>
+        <div style="display:flex;justify-content:space-between;padding:9px 12px;border-bottom:0.5px solid var(--border);"><span>Día perfecto (60+ XP)</span><span style="color:#34D399;font-weight:700;">+7 HP</span></div>
+        <div style="display:flex;justify-content:space-between;padding:9px 12px;border-bottom:0.5px solid var(--border);"><span>Día bueno (35–59 XP)</span><span style="color:#34D399;font-weight:700;">+4 HP</span></div>
         <div style="display:flex;justify-content:space-between;padding:9px 12px;border-bottom:0.5px solid var(--border);"><span>Semana buena (≥5 días buenos)</span><span style="color:#34D399;font-weight:700;">+5 HP</span></div>
         <div style="display:flex;justify-content:space-between;padding:9px 12px;border-bottom:0.5px solid var(--border);"><span>De viaje ✈️</span><span style="color:var(--text2);font-weight:700;">sin cambio</span></div>
-        <div style="display:flex;justify-content:space-between;padding:9px 12px;border-bottom:0.5px solid var(--border);"><span>Día neutro (15–39 XP)</span><span style="color:#F87171;font-weight:700;">−3 HP</span></div>
+        <div style="display:flex;justify-content:space-between;padding:9px 12px;border-bottom:0.5px solid var(--border);"><span>Día neutro (15–34 XP)</span><span style="color:#F87171;font-weight:700;">−3 HP</span></div>
         <div style="display:flex;justify-content:space-between;padding:9px 12px;border-bottom:0.5px solid var(--border);"><span>Día malo (&lt;15 XP)</span><span style="color:#F87171;font-weight:700;">−8 HP</span></div>
         <div style="display:flex;justify-content:space-between;padding:9px 12px;"><span>Cada día sin entrar (sin viaje)</span><span style="color:#F87171;font-weight:700;">−8 HP</span></div>
       </div>
@@ -4128,12 +4128,12 @@ function getDailyXpData(person){
   }
   
   // UMBRALES INDIVIDUALES (fijos, viaje NO afecta individual)
-  // Perfecto: ≥65 (STREAK_PERFECT_MIN)
+  // Perfecto: ≥60 (STREAK_PERFECT_MIN)
   // Bueno: 40-64 (STREAK_GOOD_MIN)
   // Neutro: 15-39 (STREAK_NEUTRAL_MIN)
   // Malo: <15
-  const INDIVIDUAL_PERFECT_MIN=STREAK_PERFECT_MIN; // 65
-  const INDIVIDUAL_GOOD_MIN=STREAK_GOOD_MIN; // 40
+  const INDIVIDUAL_PERFECT_MIN=STREAK_PERFECT_MIN; // 60
+  const INDIVIDUAL_GOOD_MIN=STREAK_GOOD_MIN; // 35
   const INDIVIDUAL_NEUTRAL_MIN=STREAK_NEUTRAL_MIN; // 15
   
   let state='malo',stateColor='#DC2626';
@@ -5086,8 +5086,8 @@ window.fulfillPending=async(id)=>{
 // 30-49 XP individuales → día "neutro" → corta cualquier racha negativa, vuelve a 0
 // 50+ XP individuales   → día "bueno"  → suma a racha positiva (si venías de negativo, resetea a +1)
 const STREAK_NEUTRAL_MIN=15;
-const STREAK_GOOD_MIN=40;
-const STREAK_PERFECT_MIN=65;
+const STREAK_GOOD_MIN=35;
+const STREAK_PERFECT_MIN=60;
 // Dias enteros sin actividad restan como un dia malo, pero solo los posteriores a esta fecha
 // (arranque limpio tras el paron). El modo viaje/vacaciones los protege.
 const HP_GAP_START=new Date(2026,11,6);
