@@ -5924,7 +5924,7 @@ async function applyWeeklyHpBonus(){
   for(const p of ['Rafa','María']){
     if(hpDead[p]||travelMode[p])continue;
     const good=Object.values(xpPerDay[p]).filter(x=>x>=STREAK_GOOD_MIN).length;
-    const delta=good>=5?HP_WEEKLY_BONUS:good<=2?-HP_WEEKLY_PENALTY:0;
+    const delta=good>=5?HP_WEEKLY_BONUS:0; // sin penalizacion semanal: ya se penaliza cada dia
     if(delta)await applyHpDelta(p,delta,false);
   }
 }
@@ -6529,7 +6529,7 @@ window.resurrect=async()=>{
     showToast('🧪 Prueba completada — todo restaurado a como estaba ✓');
   }else{
     // Muerte real: resucita con HP máximo
-    hpState[currentUser]=HP_MAX;
+    hpState[currentUser]=80; // la vida alta se gana
     showToast('✨ ¡Has resucitado! El hogar vuelve a estar en marcha');
   }
 
