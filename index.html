@@ -5193,32 +5193,49 @@ async function getHpHistory(person, days = 30) {
 async function renderHpChart(person) {
   const container = document.getElementById('vida-chart-container');
   if (!container) return;
-  let history = await getHpHistory(person, 30);
-  if (!history || Object.keys(history).length === 0) {
-    container.innerHTML = '<div style="font-size:12px;color:var(--text2);text-align:center;padding:16px;">Aún no hay datos: la gráfica se irá rellenando cada día.</div>';
-    return;
-  }
-  const sorted = Object.entries(history).sort((a, b) => dateStrToDate(a[0]) - dateStrToDate(b[0])).map(([date, hp]) => ({ date: dateStrToDate(date).toLocaleDateString('es-ES', { month: 'short', day: 'numeric' }), hp }));
-  const maxHp = 100;
-  const minHp = Math.min(...sorted.map(d => d.hp), 30);
+  const history = await getHpHistory(person, 30);
+  const DAY = 86400000;
+  const today0 = new Date(); today0.setHours(0, 0, 0, 0);
+  const start = today0.getTime() - 29 * DAY; // ventana fija: hoy y los 29 días anteriores
+  const curHp = hpState[person] ?? HP_INITIAL;
+  // Puntos registrados + el HP de hoy (último punto, siempre visible)
+  const map = {};
+  Object.entries(history || {}).forEach(([dateStr, hp]) => {
+    const t = dateStrToDate(dateStr).getTime();
+    if (!isNaN(t) && t >= start && t <= today0.getTime()) map[t] = hp;
+  });
+  map[today0.getTime()] = curHp;
+  const pts = Object.entries(map).map(([t, hp]) => ({ t: +t, hp })).sort((a, b) => a.t - b.t);
+  const width = Math.max(240, container.offsetWidth - 24);
   const height = 180;
-  const width = container.offsetWidth - 24;
-  const padding = { top: 10, right: 10, bottom: 30, left: 30 };
+  const padding = { top: 10, right: 22, bottom: 30, left: 30 };
   const chartWidth = width - padding.left - padding.right;
   const chartHeight = height - padding.top - padding.bottom;
-  const xScale = (i) => padding.left + (i / Math.max(1, sorted.length - 1)) * chartWidth;
-  const yScale = (hp) => padding.top + chartHeight - ((hp - minHp) / (maxHp - minHp)) * chartHeight;
-  let points = '';
-  sorted.forEach((d, i) => { points += xScale(i) + ',' + yScale(d.hp) + ' '; });
-  let svg = `<svg width="${width}" height="${height}" style="background:transparent;"><polyline points="${points}" fill="none" stroke="#34D399" stroke-width="2" stroke-linejoin="round"/>`;
-  sorted.forEach((d, i) => { const cx = xScale(i); const cy = yScale(d.hp); svg += `<circle cx="${cx}" cy="${cy}" r="3" fill="#34D399" stroke="var(--bg)" stroke-width="1"/>`; });
-  svg += `<line x1="${padding.left}" y1="${padding.top}" x2="${padding.left}" y2="${height - padding.bottom}" stroke="var(--border)" stroke-width="0.5"/>`;
-  svg += `<line x1="${padding.left}" y1="${height - padding.bottom}" x2="${width}" y2="${height - padding.bottom}" stroke="var(--border)" stroke-width="0.5"/>`;
-  for (let hp = Math.ceil(minHp / 10) * 10; hp <= maxHp; hp += 10) { const y = yScale(hp); svg += `<text x="${padding.left - 8}" y="${y + 4}" font-size="10" fill="var(--text2)" text-anchor="end">${hp}</text>`; }
-  const step = Math.max(1, Math.floor(sorted.length / 8));
-  sorted.forEach((d, i) => { if (i % step === 0 || i === sorted.length - 1) { const x = xScale(i); svg += `<text x="${x}" y="${height - 10}" font-size="9" fill="var(--text2)" text-anchor="middle">${d.date}</text>`; } });
+  const xScale = (t) => padding.left + ((t - start) / (29 * DAY)) * chartWidth;
+  const yScale = (hp) => padding.top + chartHeight - (Math.max(0, Math.min(100, hp)) / 100) * chartHeight;
+  let svg = `<svg width="${width}" height="${height}" style="background:transparent;display:block;margin:0 auto;">`;
+  // cuadrícula y eje Y de 0 a 100
+  for (let hp = 0; hp <= 100; hp += 20) {
+    const y = yScale(hp);
+    svg += `<line x1="${padding.left}" y1="${y}" x2="${width - padding.right}" y2="${y}" stroke="var(--border)" stroke-width="0.5"/>`;
+    svg += `<text x="${padding.left - 6}" y="${y + 3}" font-size="10" fill="var(--text2)" text-anchor="end">${hp}</text>`;
+  }
+  // etiquetas de fecha: inicio, cada ~7 días y hoy
+  const fmt = (t) => new Date(t).toLocaleDateString('es-ES', { month: 'short', day: 'numeric' });
+  [0, 7, 14, 21, 29].forEach((k) => {
+    const t = start + k * DAY;
+    const anchor = k === 0 ? 'start' : k === 29 ? 'end' : 'middle';
+    svg += `<text x="${xScale(t)}" y="${height - 10}" font-size="9" fill="var(--text2)" text-anchor="${anchor}">${k === 29 ? 'hoy' : fmt(t)}</text>`;
+  });
+  // línea y puntos
+  if (pts.length > 1) {
+    svg += `<polyline points="${pts.map(p => xScale(p.t) + ',' + yScale(p.hp)).join(' ')}" fill="none" stroke="#34D399" stroke-width="2" stroke-linejoin="round"/>`;
+  }
+  pts.forEach((p) => {
+    svg += `<circle cx="${xScale(p.t)}" cy="${yScale(p.hp)}" r="3" fill="#34D399" stroke="var(--bg)" stroke-width="1"/>`;
+  });
   svg += '</svg>';
-  container.innerHTML = svg + `<div style="font-size:10px;color:var(--text2);margin-top:8px;text-align:center;">HP actual: <strong style="color:#34D399;">${hpState[person] ?? HP_INITIAL}/100</strong></div>`;
+  container.innerHTML = svg + `<div style="font-size:10px;color:var(--text2);margin-top:8px;text-align:center;">HP actual: <strong style="color:#34D399;">${curHp}/100</strong> · últimos 30 días</div>`;
 }
 
 
@@ -6196,8 +6213,8 @@ window.openVidaModal=(person)=>{
     }
     
     let needText='';
-    if(xpToday<70){
-      const need=70-xpToday;
+    if(xpToday<STREAK_PERFECT_MIN){
+      const need=STREAK_PERFECT_MIN-xpToday;
       needText=` (${need} XP falta para perfecto)`;
     }
     
