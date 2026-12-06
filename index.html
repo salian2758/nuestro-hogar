@@ -5884,7 +5884,7 @@ async function triggerKO(person){
   const currentXP=xpState[person]||0;
   const currentLvl=levelInfo(currentXP,person).level;
   const targetLvl=Math.max(1,currentLvl-2);
-  xpState[person]=LEVEL_XP_CURVE[targetLvl-1]||0;
+  xpState[person]=(userLevelOverride[person]||0)+(LEVEL_XP_CURVE[targetLvl-1]||0); // suma el punto de reseteo del avatar para bajar exactamente los niveles previstos
   xpWeekly[person]=0;xpMonthly[person]=0;wallet[person]=0;
   await setDoc(doc(db,'state','xp'),xpState);
   await setDoc(doc(db,'state','xpWeekly'),xpWeekly);
