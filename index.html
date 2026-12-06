@@ -4119,13 +4119,13 @@ function getDailyXpData(person){
   }
   
   // UMBRALES INDIVIDUALES (fijos, viaje NO afecta individual)
-  // Perfecto: ≥70
-  // Bueno: 50-69 (STREAK_GOOD_MIN)
-  // Neutro: 20-49 (STREAK_NEUTRAL_MIN)
+  // Perfecto: ≥65 (STREAK_PERFECT_MIN)
+  // Bueno: 40-64 (STREAK_GOOD_MIN)
+  // Neutro: 15-39 (STREAK_NEUTRAL_MIN)
   // Malo: <20
-  const INDIVIDUAL_PERFECT_MIN=70;
-  const INDIVIDUAL_GOOD_MIN=STREAK_GOOD_MIN; // 50
-  const INDIVIDUAL_NEUTRAL_MIN=STREAK_NEUTRAL_MIN; // 20
+  const INDIVIDUAL_PERFECT_MIN=STREAK_PERFECT_MIN; // 65
+  const INDIVIDUAL_GOOD_MIN=STREAK_GOOD_MIN; // 40
+  const INDIVIDUAL_NEUTRAL_MIN=STREAK_NEUTRAL_MIN; // 15
   
   let state='malo',stateColor='#DC2626';
   if(xpToday>=INDIVIDUAL_PERFECT_MIN)state='perfecto',stateColor='#00FF41';
@@ -5081,8 +5081,9 @@ window.fulfillPending=async(id)=>{
 // < 30 XP individuales  → día "malo"   → suma a racha negativa
 // 30-49 XP individuales → día "neutro" → corta cualquier racha negativa, vuelve a 0
 // 50+ XP individuales   → día "bueno"  → suma a racha positiva (si venías de negativo, resetea a +1)
-const STREAK_NEUTRAL_MIN=20;
-const STREAK_GOOD_MIN=50;
+const STREAK_NEUTRAL_MIN=15;
+const STREAK_GOOD_MIN=40;
+const STREAK_PERFECT_MIN=65;
 const STREAK_MIN_DAILY_XP=STREAK_GOOD_MIN; // alias por compatibilidad con código existente
 
 function dateStrToDate(str){
@@ -5113,7 +5114,7 @@ async function updateStreak(person,xpEarnedNow){
   // totalmente inactivos antes de empezar a acumular el XP de hoy.
   if(data.lastDate&&data.lastDate!==today){
     console.log(`📅 [${person}] Cambio de día detectado: ${data.lastDate} → ${today}`);
-    const res=closeOutPastDays(data,today,STREAK_GOOD_MIN,STREAK_NEUTRAL_MIN,70);
+    const res=closeOutPastDays(data,today,STREAK_GOOD_MIN,STREAK_NEUTRAL_MIN,STREAK_PERFECT_MIN);
     console.log(`   Evaluando día anterior: ${res.result}`);
     await applyStreakXpReward(person,res);
     await applyDayHp(person,res);
@@ -5243,7 +5244,7 @@ async function checkStreakGaps(){
       console.log(`      💾 XP DE AYER GUARDADO: ${yesterdayXP}`);
       
       console.log(`      📊 Evaluando: ¿${yesterdayXP} XP fue perfecto/bueno/malo?`);
-      const res=closeOutPastDays({...data, todayXP: yesterdayXP}, today, STREAK_GOOD_MIN, STREAK_NEUTRAL_MIN, 70);
+      const res=closeOutPastDays({...data, todayXP: yesterdayXP}, today, STREAK_GOOD_MIN, STREAK_NEUTRAL_MIN, STREAK_PERFECT_MIN);
       console.log(`      📈 Resultado: ${res.result}`);
       
       // ⚡ RESETEAR para HOY (nuevo período de 00:00 a 00:00)
@@ -5756,9 +5757,9 @@ window.completeRecoveryAction=async()=>{
 // 📊 EVALUAR HP - SIEMPRE CON UMBRALES INDIVIDUALES
 async function evaluateHpForIndividual(person, todayXP) {
   // Los umbrales de HP son SIEMPRE individuales, sin importar racha pareja
-  const INDIVIDUAL_PERFECT = 70;
-  const INDIVIDUAL_GOOD = 50;
-  const INDIVIDUAL_NEUTRAL = 20;
+  const INDIVIDUAL_PERFECT = STREAK_PERFECT_MIN;
+  const INDIVIDUAL_GOOD = STREAK_GOOD_MIN;
+  const INDIVIDUAL_NEUTRAL = STREAK_NEUTRAL_MIN;
   
   let result;
   if (todayXP >= INDIVIDUAL_PERFECT) {
@@ -5771,7 +5772,7 @@ async function evaluateHpForIndividual(person, todayXP) {
     result = 'bad';
   }
   
-  console.log(`   💚 HP INDIVIDUAL: ${todayXP} XP → ${result.toUpperCase()} (umbrales: 70/50/20)`);
+  console.log(`   💚 HP INDIVIDUAL: ${todayXP} XP → ${result.toUpperCase()} (umbrales: ${STREAK_PERFECT_MIN}/${STREAK_GOOD_MIN}/${STREAK_NEUTRAL_MIN})`);
   return { result };
 }
 
@@ -5808,16 +5809,16 @@ async function applyDayHp(person,streakResult){
   let reason='';
   if(hpResult.result==='perfect'){
     delta=HP_GAIN_PERFECT;
-    reason='Día perfecto (70+ XP)';
+    reason=`Día perfecto (${STREAK_PERFECT_MIN}+ XP)`;
   }else if(hpResult.result==='good'){
     delta=HP_GAIN_GOOD;
-    reason='Día bueno (50-69 XP)';
+    reason=`Día bueno (${STREAK_GOOD_MIN}-${STREAK_PERFECT_MIN-1} XP)`;
   }else if(hpResult.result==='neutral'){
     delta=-HP_LOSS_NEUTRAL;
-    reason='Día neutral (20-49 XP)';
+    reason=`Día neutral (${STREAK_NEUTRAL_MIN}-${STREAK_GOOD_MIN-1} XP)`;
   }else{
     delta=-HP_LOSS_BAD;
-    reason='Día malo (<20 XP)';
+    reason=`Día malo (<${STREAK_NEUTRAL_MIN} XP)`;
   }
   console.log(`   📌 APLICANDO: ${streakResult.result.toUpperCase()} → ${delta>0?'+':''}${delta} HP (${reason})`);
   
@@ -6153,13 +6154,13 @@ window.openVidaModal=(person)=>{
     
     let projection='';
     let hpChange='';
-    if(xpToday>=70){
+    if(xpToday>=STREAK_PERFECT_MIN){
       projection=`<span style="color:#34D399;font-weight:700;">PERFECTO ✨</span>`;
       hpChange=`+7 HP`;
-    }else if(xpToday>=50){
+    }else if(xpToday>=STREAK_GOOD_MIN){
       projection=`<span style="color:#34D399;font-weight:700;">BUENO 👍</span>`;
       hpChange=`+4 HP`;
-    }else if(xpToday>=20){
+    }else if(xpToday>=STREAK_NEUTRAL_MIN){
       projection=`<span style="color:#FBBF24;font-weight:700;">NEUTRAL 😐</span>`;
       hpChange=`−3 HP`;
     }else{
@@ -6897,17 +6898,17 @@ window.simulateCalculation = () => {
     
     // Determinar resultado
     let result = '', delta = 0;
-    if(todayXP >= 70) {
-      result = 'PERFECTO (70+ XP)';
+    if(todayXP >= STREAK_PERFECT_MIN) {
+      result = `PERFECTO (${STREAK_PERFECT_MIN}+ XP)`;
       delta = 7;
-    } else if(todayXP >= 50) {
-      result = 'BUENO (50-69 XP)';
+    } else if(todayXP >= STREAK_GOOD_MIN) {
+      result = `BUENO (${STREAK_GOOD_MIN}-${STREAK_PERFECT_MIN-1} XP)`;
       delta = 4;
-    } else if(todayXP >= 20) {
-      result = 'NEUTRO (20-49 XP)';
+    } else if(todayXP >= STREAK_NEUTRAL_MIN) {
+      result = `NEUTRO (${STREAK_NEUTRAL_MIN}-${STREAK_GOOD_MIN-1} XP)`;
       delta = -3;
     } else {
-      result = 'MALO (<20 XP)';
+      result = `MALO (<${STREAK_NEUTRAL_MIN} XP)`;
       delta = -8;
     }
     
@@ -6963,10 +6964,10 @@ window.restoreAndReset = async () => {
   
   console.log(`\n🕐 MAÑANA A LAS 00:00:`);
   console.log(`   - Automáticamente se evaluará el XP de HOY`);
-  console.log(`   - Si fue 70+ XP → +7 HP`);
-  console.log(`   - Si fue 50-69 XP → +4 HP`);
-  console.log(`   - Si fue 20-49 XP → -3 HP`);
-  console.log(`   - Si fue <20 XP → -8 HP`);
+  console.log(`   - Si fue ${STREAK_PERFECT_MIN}+ XP → +7 HP`);
+  console.log(`   - Si fue ${STREAK_GOOD_MIN}-${STREAK_PERFECT_MIN-1} XP → +4 HP`);
+  console.log(`   - Si fue ${STREAK_NEUTRAL_MIN}-${STREAK_GOOD_MIN-1} XP → -3 HP`);
+  console.log(`   - Si fue <${STREAK_NEUTRAL_MIN} XP → -8 HP`);
   
   alert(`✅ RESTAURADO\n\nRafa: 55 HP ✓\nMaría: 66 HP ✓\n\nHoy se acumula XP limpio.\nMañana a las 00:00 se aplican los HP automáticamente`);
   location.reload();
