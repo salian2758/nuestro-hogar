@@ -3200,10 +3200,10 @@ window.markEarlyWeekly=async(id)=>{
   try{
     if(!currentUser)return;
     const t=tasks.find(t=>t.id===id);
-    if(!t||t.freq!=='Semanal')return;
-    
-    // Verificar que aún no hayan pasado 7 días
-    if(!t.lastDoneDate||(Date.now()-t.lastDoneDate)>=604800000){
+    if(!t||(t.freq!=='Semanal'&&t.freq!=='Mensual'))return;
+    // Se puede repetir cuantas veces haga falta, sin esperar al intervalo: la
+    // tarea sigue en "hecha" (no se mezcla con las pendientes) y cada repetición suma XP.
+    if(!t.done){
       showToast('Esta tarea ya está disponible');
       return;
     }
@@ -3241,7 +3241,7 @@ window.markEarlyWeekly=async(id)=>{
     updateHeader();
     renderTasks();
     _loadVidaHistorial(currentUser);
-    showToast(`✨ +${earned} XP — Próxima en 7 días`);
+    showToast(`✨ +${earned} XP — Repetida`);
   }finally{
     isMarkingEarlyWeekly=false;
   }
@@ -3498,7 +3498,7 @@ function renderTask(t){
       <div class="tname${t.done?' done':''}" onclick="openEditModal('${t.id}')" style="cursor:pointer;">${t.name} <span style="font-size:10px;color:var(--text2);opacity:.6;">✎</span></div>
       ${t.status==='in_progress'?`<div class="tnote" style="font-size:10px;color:#A5B4FC;">▶ ${t.startedBy||'?'} ${t.progressPercent||0}%</div>`:''}
       <div class="tmeta"><span class="tag tag-z">${t.zona}</span><span class="tag tag-d">${DIFF_LBL[t.diff]}</span>${t.freq==='CadaX'?`<span class="tag" style="background:rgba(99,102,241,0.15);color:#A5B4FC;">${t.freqLabel||'Cada X'}</span>`:''}${gTag(t.group)}</div>
-      ${(t.freq==='CadaX'||t.freq==='Semanal'||t.freq==='Mensual')&&t.done&&t.lastDoneDate?`<div class="tnote">⏳ Próxima vez: ${nextAvailableDate(t)}${t.freq==='Semanal'&&(Date.now()-t.lastDoneDate)<604800000?` <button onclick="markEarlyWeekly('${t.id}')" style="background:none;border:1px solid #F97316;color:#F97316;padding:2px 6px;border-radius:4px;font-size:9px;cursor:pointer;margin-left:4px;font-weight:bold;">🔄 Ahora</button>`:''}</div>`:''}
+      ${(t.freq==='CadaX'||t.freq==='Semanal'||t.freq==='Mensual')&&t.done&&t.lastDoneDate?`<div class="tnote">⏳ Próxima vez: ${nextAvailableDate(t)}${(t.freq==='Semanal'||t.freq==='Mensual')?` <button onclick="markEarlyWeekly('${t.id}')" style="background:none;border:1px solid #F97316;color:#F97316;padding:3px 8px;border-radius:6px;font-size:10px;cursor:pointer;margin-left:4px;font-weight:bold;">＋ Hacerla otra vez</button>`:''}</div>`:''}
       <button class="assign-btn ${assignBtnClass(t.person)}" onclick="openAssignModal('${t.id}')">${assignBtnLabel(t.person)} <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></button>
       ${t.note?`<div class="tnote">📌 ${t.note}</div>`:''}
       ${t.completedNote?`<div class="tnote">💬 ${t.completedNote}</div>`:''}
