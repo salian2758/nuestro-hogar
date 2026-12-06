@@ -4122,7 +4122,7 @@ function getDailyXpData(person){
   // Perfecto: ≥65 (STREAK_PERFECT_MIN)
   // Bueno: 40-64 (STREAK_GOOD_MIN)
   // Neutro: 15-39 (STREAK_NEUTRAL_MIN)
-  // Malo: <20
+  // Malo: <15
   const INDIVIDUAL_PERFECT_MIN=STREAK_PERFECT_MIN; // 65
   const INDIVIDUAL_GOOD_MIN=STREAK_GOOD_MIN; // 40
   const INDIVIDUAL_NEUTRAL_MIN=STREAK_NEUTRAL_MIN; // 15
@@ -4133,11 +4133,6 @@ function getDailyXpData(person){
   else if(xpToday>=INDIVIDUAL_NEUTRAL_MIN)state='neutro',stateColor='#A0A0A0';
   
   return {xpToday,state,stateColor,DAILY_GOAL:140};
-  if(xpToday>=INDIVIDUAL_PERFECT_MIN)state='perfecto',stateColor='#00FF41';
-  else if(xpToday>=INDIVIDUAL_GOOD_MIN)state='bueno',stateColor='#10B981';
-  else if(xpToday>=INDIVIDUAL_NEUTRAL_MIN)state='neutro',stateColor='#A0A0A0';
-  
-  return {xpToday,state,stateColor,DAILY_GOAL};
 }
 
 function updateHeader(){
@@ -5446,6 +5441,18 @@ let shoppingUnsub=null;
 // ═══════════════════════════════════════════════════════════
 // SISTEMA HP — salud individual, barras, KO, resurrección
 // ═══════════════════════════════════════════════════════════
+
+// Guarda en Firebase el XP total, semanal, mensual y el monedero.
+// Antes se llamaba desde las rutas "en progreso al 100%" y "semanal antes de tiempo"
+// pero no existia, asi que esos puntos no se guardaban.
+async function saveXpState(){
+  await setDoc(doc(db,'state','xp'),xpState);
+  await setDoc(doc(db,'state','xpWeekly'),xpWeekly);
+  await setDoc(doc(db,'state','xpMonthly'),xpMonthly);
+  await setDoc(doc(db,'state','wallet'),wallet);
+}
+// Alias: la lista de tareas se pinta con renderAll
+function renderTasks(){ renderAll(); }
 
 async function saveHpState(){
   console.log(`💾 saveHpState: Guardando HP state:`, hpState);
