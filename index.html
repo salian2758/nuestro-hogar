@@ -2430,7 +2430,7 @@ async function finishInit(){
     tasks=[];
     snap.forEach(d=>tasks.push({...d.data(),id:d.id}));
     renderAll();
-  });
+  },err=>{console.error('listener tasks',err);showToast('⚠️ Sin conexión con las tareas. Cierra y abre la app si no se arregla.');});
   unsubHist=onSnapshot(query(collection(db,'history'),where('ts','>=',Date.now()-90*86400000),orderBy('ts','desc')),snap=>{
     history=[];
     snap.forEach(d=>history.push({...d.data(),id:d.id}));
@@ -2438,7 +2438,28 @@ async function finishInit(){
     renderHist();
     renderResumen();
     renderDashboard();
-  });
+  },err=>{console.error('listener history',err);showToast('⚠️ Sin conexión con el historial. Cierra y abre la app si no se arregla.');});
+  // Contadores en vivo (XP, semanal, mensual, cartera y vida): sin esto cada móvil conservaba
+  // la copia del arranque y, al guardar, podía pisar con datos viejos los de la otra persona.
+  onSnapshot(collection(db,'state'),snap=>{
+    let changed=false;
+    snap.forEach(d=>{
+      if(d.metadata&&d.metadata.hasPendingWrites)return; // cambio propio aún sin confirmar: no pisarlo
+      const data=d.data();
+      if(d.id==='xp'){xpState={Rafa:data.Rafa||0,María:data.María||0};changed=true;}
+      else if(d.id==='xpWeekly'){xpWeekly={Rafa:data.Rafa||0,María:data.María||0};changed=true;}
+      else if(d.id==='xpMonthly'){xpMonthly={Rafa:data.Rafa||0,María:data.María||0};changed=true;}
+      else if(d.id==='wallet'){wallet={Rafa:data.Rafa||0,María:data.María||0};changed=true;}
+      else if(d.id==='hp'){
+        hpState={Rafa:data.Rafa!==undefined?data.Rafa:HP_INITIAL,María:data.María!==undefined?data.María:HP_INITIAL};
+        hpDead={Rafa:!!data.deadRafa,María:!!data.deadMaría};
+        changed=true;
+      }
+    });
+    if(changed){
+      try{updateHeader();['Rafa','María'].forEach(pp=>updateHpBar(pp));}catch(e){console.error('refresco en vivo',e);}
+    }
+  },err=>console.error('listener state',err));
   // Trash listener
   onSnapshot(collection(db,'trash'),snap=>{
     window._trash=[];
@@ -7276,8 +7297,10 @@ onAuthStateChanged(auth,async user=>{
     }
   },1700);
   
-  document.getElementById('loading').classList.add('hidden');
+  if(!user)document.getElementById('loading').classList.add('hidden');
   if(user){
+    // Seguridad: si algo se cuelga, quitamos la pantalla de carga a los 15 s
+    setTimeout(()=>document.getElementById('loading').classList.add('hidden'),15000);
     document.getElementById('auth-screen').classList.add('hidden');
     document.getElementById('main-header').style.display='';
     document.getElementById('main-nav').style.display='';
@@ -7295,7 +7318,20 @@ onAuthStateChanged(auth,async user=>{
         await new Promise(r=>setTimeout(r,1500*(i+1)));
       }
     }
-    if(!initOk)showToast('⚠️ No se pudo cargar. Cierra y vuelve a abrir la app.');
+    document.getElementById('loading').classList.add('hidden');
+    if(!initOk){
+      // Antes había que cerrar y abrir a mano: ahora se recarga sola una vez
+      let already=false;
+      try{already=sessionStorage.getItem('hogarAutoReload')==='1';}catch(e){}
+      if(!already){
+        try{sessionStorage.setItem('hogarAutoReload','1');}catch(e){}
+        location.reload();
+        return;
+      }
+      showToast('⚠️ No se pudo cargar. Cierra y vuelve a abrir la app.');
+    }else{
+      try{sessionStorage.removeItem('hogarAutoReload');}catch(e){}
+    }
     handleShortcutNavigation();
     requestNotificationPermission();
     updateHpBadge();
@@ -7307,6 +7343,17 @@ onAuthStateChanged(auth,async user=>{
     document.getElementById('auth-screen').classList.remove('hidden');
   }
 });
+// Al volver a la app tras estar un rato en segundo plano, recargamos para no ver datos viejos
+let _hiddenAt=0;
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){_hiddenAt=Date.now();return;}
+  if(!_hiddenAt||!auth.currentUser)return;
+  const away=Date.now()-_hiddenAt;_hiddenAt=0;
+  if(away<5*60*1000)return; // menos de 5 minutos: no hace falta
+  if(document.querySelector('.modal-overlay:not(.hidden)'))return; // no interrumpir si hay algo abierto
+  location.reload();
+});
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
 </script>
 <!-- MODAL CONFIRMACIÓN ACCIÓN DE RECUPERACIÓN DE VIDA -->
 <div id="recovery-modal" style="display:none;position:fixed;inset:0;z-index:850;background:rgba(0,0,0,0.8);flex-direction:column;align-items:center;justify-content:center;padding:20px;">
