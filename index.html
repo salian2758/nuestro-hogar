@@ -7008,18 +7008,9 @@ async function updateHpBadge(){
 
 // Actualizar badge cuando cambia HP
 function notifyHpChange(){
+  // Solo actualiza el número del icono. Antes también lanzaba una notificación con la vida
+  // cada vez que se redibujaba la barra (al abrir, recargar o cambiar datos), y saturaba.
   updateHpBadge();
-  // Mostrar notificación si está soportado
-  if('Notification' in window && Notification.permission==='granted'){
-    const rHp=hpState['Rafa']??HP_INITIAL;
-    const mHp=hpState['María']??HP_INITIAL;
-    new Notification('Nuestro Hogar',{
-      body:`Rafa ${rHp}/100 HP • María ${mHp}/100 HP`,
-      icon:'icons/icon-192.png',
-      badge:'icons/icon-192.png',
-      tag:'hp-update'
-    });
-  }
 }
 
 // ═══ SIMULADOR: Ver qué HP tocaría mañana con el XP de hoy ═══
