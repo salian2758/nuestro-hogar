@@ -2351,7 +2351,7 @@ async function initData(){
     return;
   }
   currentUser=foundProfile.name;
-  finishInit();
+  await finishInit(); // esperar: antes no se esperaba y la pantalla de carga se quitaba con la app aún vacía
 }
 
 window.setUserProfile=async(name)=>{
