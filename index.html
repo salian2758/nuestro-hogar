@@ -1214,6 +1214,12 @@ body[data-app-theme="pulido"] .assign-btn{border-radius:10px;font-weight:600;pad
     <div id="pending-rewards-list"><div class="empty">Nada pendiente por ahora</div></div>
 
     <!-- MODO DE VIAJE -->
+    <div class="stitle" id="holiday-mode-title">Día festivo o de descanso 🎉</div>
+    <div id="holiday-mode-desc" style="font-size:11px;color:var(--text2);margin-bottom:8px;">Viernes y sábado ya no restan vida nunca. Si hoy es festivo o un día excepcional de descanso, actívalo: hoy no restará vida (solo suma si haces un día bueno o perfecto). Cada uno activa el suyo, y solo vale para hoy.</div>
+    <div class="notif-row" id="holiday-mode-row" style="margin-bottom:14px;">
+      <div><div class="notif-label">Hoy es festivo / descanso</div><div class="notif-sub" id="holiday-mode-status">Desactivado</div></div>
+      <div class="toggle-sw" id="holiday-mode-toggle" onclick="toggleHolidayToday()"><div class="toggle-knob"></div></div>
+    </div>
     <div class="stitle" id="travel-mode-title">Modo de viaje ✈️</div>
     <div id="travel-mode-desc" style="font-size:11px;color:var(--text2);margin-bottom:8px;">Si estás fuera unos días, tu racha individual se pausa (no sube ni baja) y la racha conjunta se ajusta a un mínimo más bajo, en vez de penalizaros por estar de viaje.</div>
     <div class="notif-row" id="travel-mode-row" style="margin-bottom:10px;">
@@ -1338,6 +1344,7 @@ body[data-app-theme="pulido"] .assign-btn{border-radius:10px;font-weight:600;pad
         <div style="display:flex;justify-content:space-between;padding:9px 12px;border-bottom:0.5px solid var(--border);"><span>Día perfecto (60+ XP)</span><span style="color:#34D399;font-weight:700;">+7 HP</span></div>
         <div style="display:flex;justify-content:space-between;padding:9px 12px;border-bottom:0.5px solid var(--border);"><span>Día bueno (35–59 XP)</span><span style="color:#34D399;font-weight:700;">+4 HP</span></div>
         <div style="display:flex;justify-content:space-between;padding:9px 12px;border-bottom:0.5px solid var(--border);"><span>Semana buena (≥5 días buenos)</span><span style="color:#34D399;font-weight:700;">+5 HP</span></div>
+        <div style="display:flex;justify-content:space-between;padding:9px 12px;border-bottom:0.5px solid var(--border);"><span>Viernes, sábado y festivos</span><span style="color:#34D399;font-weight:700;">no restan</span></div>
         <div style="display:flex;justify-content:space-between;padding:9px 12px;border-bottom:0.5px solid var(--border);"><span>De viaje ✈️</span><span style="color:var(--text2);font-weight:700;">sin cambio</span></div>
         <div style="display:flex;justify-content:space-between;padding:9px 12px;border-bottom:0.5px solid var(--border);"><span>Día neutro (15–34 XP)</span><span style="color:#F87171;font-weight:700;">−3 HP</span></div>
         <div style="display:flex;justify-content:space-between;padding:9px 12px;border-bottom:0.5px solid var(--border);"><span>Día malo (&lt;15 XP)</span><span style="color:#F87171;font-weight:700;">−8 HP</span></div>
@@ -2323,6 +2330,7 @@ let streakData={Rafa:{count:0,lastDate:null},María:{count:0,lastDate:null}};
 let coupleStreakData={count:0,lastDate:null,todayXP:0}; // racha del progreso diario CONJUNTO (no individual)
 let groupRotation={mode:'manual',assignment:{Rafa:'A',María:'B'},lastRotationKey:null,intervalNum:1,intervalUnit:'semanas'}; // quién tiene el Grupo A/B actualmente, y si rota sola
 let appThemeMode={Rafa:'clasico',María:'clasico'}; // estilo visual de la app, individual por persona ('clasico' o 'pulido')
+let holidayDates={Rafa:[],María:[]}; // fechas dd/mm/aaaa marcadas como festivo/descanso por cada persona
 let travelMode={Rafa:false,María:false}; // si está activo, pausa su racha individual y reduce a la mitad la racha/objetivo conjunto
 let travelMessage={Rafa:'',María:''}; // mensaje que CADA persona escribe para que reciba el OTRO al activar su modo de viaje
 let dailyRewardShown={date:null}; // evita repetir el mensaje de "100% conseguido" más de una vez al día
@@ -2393,6 +2401,7 @@ async function finishInit(){
     if(data.activeGoal&&(d.id==='Rafa'||d.id==='María'))activeGoal[d.id]=data.activeGoal;
     if(data.appThemeMode&&(d.id==='Rafa'||d.id==='María'))appThemeMode[d.id]=data.appThemeMode;
     if(data.travelMode!==undefined&&(d.id==='Rafa'||d.id==='María'))travelMode[d.id]=data.travelMode;
+    if(Array.isArray(data.holidayDates)&&(d.id==='Rafa'||d.id==='María'))holidayDates[d.id]=data.holidayDates;
     if(data.travelMessage!==undefined&&(d.id==='Rafa'||d.id==='María'))travelMessage[d.id]=data.travelMessage;
   });
   // Aplicar la paleta de color de la temática elegida por quien ha iniciado sesión
@@ -3372,7 +3381,36 @@ window.saveTravelMessage=async()=>{
   await setDoc(doc(db,'users_meta',currentUser),{travelMessage:msg},{merge:true});
 };
 
+window.toggleHolidayToday=async()=>{
+  if(!currentUser)return;
+  const key=new Date().toLocaleDateString('es-ES');
+  const list=(holidayDates[currentUser]||[]).slice();
+  const i=list.indexOf(key);
+  if(i>=0)list.splice(i,1);else list.push(key);
+  holidayDates[currentUser]=list.slice(-60); // solo las últimas fechas, para que no crezca sin límite
+  await setDoc(doc(db,'users_meta',currentUser),{holidayDates:holidayDates[currentUser]},{merge:true});
+  renderHolidayUI();
+  updateHeader();
+  showToast(i>=0?'Hoy vuelve a ser un día normal':'🎉 Hoy no restará vida');
+};
+
+function renderHolidayUI(){
+  const isOwnProfile=profileViewing===currentUser;
+  ['holiday-mode-title','holiday-mode-desc','holiday-mode-row'].forEach(id=>{
+    const el=document.getElementById(id);if(el)el.style.display=isOwnProfile?'':'none';
+  });
+  if(!currentUser||!isOwnProfile)return;
+  const key=new Date().toLocaleDateString('es-ES');
+  const on=(holidayDates[currentUser]||[]).includes(key);
+  const toggleEl=document.getElementById('holiday-mode-toggle');
+  const statusEl=document.getElementById('holiday-mode-status');
+  if(toggleEl)toggleEl.classList.toggle('on',on);
+  const dow=new Date().getDay();
+  if(statusEl)statusEl.textContent=on?'Activado — hoy no resta vida':(dow===5||dow===6?'Hoy ya es día protegido (viernes/sábado)':'Desactivado');
+}
+
 function renderTravelModeUI(){
+  renderHolidayUI();
   const isOwnProfile=profileViewing===currentUser;
   const titleEl=document.getElementById('travel-mode-title');
   const descEl=document.getElementById('travel-mode-desc');
@@ -4232,6 +4270,9 @@ function updateHeader(){
       const falta=zoneNeutralMin-totalDailyXP;
       zoneEl.textContent=`Aún hay tiempo — ${falta} XP para asegurar el día${travelNote}`;
       zoneEl.style.color='var(--text2)';
+    }
+    if((currentUser==='Rafa'||currentUser==='María')&&isProtectedDay(currentUser,new Date())&&!bothTravelingNow){
+      zoneEl.textContent+=' · 🛡️ hoy no resta vida';
     }
   }
   const msg=document.getElementById('day-msg');
@@ -5093,6 +5134,13 @@ const STREAK_PERFECT_MIN=60;
 const HP_GAP_START=new Date(2026,11,6);
 const STREAK_MIN_DAILY_XP=STREAK_GOOD_MIN; // alias por compatibilidad con código existente
 
+// Día protegido: viernes, sábado o festivo marcado por esa persona. Ese día no resta
+// vida (ni por día malo/neutro ni por no entrar); solo puede sumar si el día es bueno o perfecto.
+function isProtectedDay(person,d){
+  const dow=d.getDay(); // 5 = viernes, 6 = sábado
+  if(dow===5||dow===6)return true;
+  return (holidayDates[person]||[]).includes(d.toLocaleDateString('es-ES'));
+}
 function dateStrToDate(str){
   // 'es-ES' da formato dd/mm/yyyy — lo convertimos a Date real para poder restar días
   const [d,m,y]=str.split('/').map(Number);
@@ -5121,7 +5169,7 @@ async function updateStreak(person,xpEarnedNow){
   // totalmente inactivos antes de empezar a acumular el XP de hoy.
   if(data.lastDate&&data.lastDate!==today){
     console.log(`📅 [${person}] Cambio de día detectado: ${data.lastDate} → ${today}`);
-    const res=closeOutPastDays(data,today,STREAK_GOOD_MIN,STREAK_NEUTRAL_MIN,STREAK_PERFECT_MIN);
+    const res=closeOutPastDays(data,today,STREAK_GOOD_MIN,STREAK_NEUTRAL_MIN,STREAK_PERFECT_MIN,person);
     console.log(`   Evaluando día anterior: ${res.result}`);
     await applyStreakXpReward(person,res);
     await applyDayHp(person,res);
@@ -5277,7 +5325,7 @@ async function checkStreakGaps(){
       console.log(`      💾 XP DE AYER GUARDADO: ${yesterdayXP}`);
       
       console.log(`      📊 Evaluando: ¿${yesterdayXP} XP fue perfecto/bueno/malo?`);
-      const res=closeOutPastDays({...data, todayXP: yesterdayXP}, today, STREAK_GOOD_MIN, STREAK_NEUTRAL_MIN, STREAK_PERFECT_MIN);
+      const res=closeOutPastDays({...data, todayXP: yesterdayXP}, today, STREAK_GOOD_MIN, STREAK_NEUTRAL_MIN, STREAK_PERFECT_MIN, person);
       console.log(`      📈 Resultado: ${res.result}`);
       
       // ⚡ RESETEAR para HOY (nuevo período de 00:00 a 00:00)
@@ -5379,27 +5427,36 @@ async function applyCoupleStreakXpReward(streakResult){
   if(amount>0)showToast(`🔥 +${amount} XP para cada uno por mantener la racha conjunta`);
 }
 
-function closeOutPastDays(data,today,goodMin,neutralMin,perfectMin){
-  console.log(`\n📅 closeOutPastDays: last=${data.lastDate}, today=${today}, thresholds: perfect≥${perfectMin}, good≥${goodMin}, neutral≥${neutralMin}`);
-  
-  const lastResult=finalizeDayResult(data,data.todayXP||0,goodMin,neutralMin,perfectMin);
-  console.log(`   ÚLTIMO DÍA: ${lastResult.result} (XP: ${data.todayXP||0})`);
-  
-  let gapDays=daysBetween(data.lastDate,today)-1;
-  let missingDays=0;
-  { const base=dateStrToDate(data.lastDate);
-    for(let k=1;k<=gapDays;k++){const d=new Date(base);d.setDate(base.getDate()+k);if(d>=HP_GAP_START)missingDays++;} }
-  console.log(`   Días vacíos intermedios: ${gapDays}`);
-  let gapCount=0;
-  while(gapDays>0){
+function closeOutPastDays(data,today,goodMin,neutralMin,perfectMin,who){
+  console.log(`\n📅 closeOutPastDays: last=${data.lastDate}, today=${today}, thresholds: perfect≥${perfectMin}, good≥${goodMin}, neutral≥${neutralMin}, who=${who||'pareja'}`);
+  // who = nombre de la persona (racha individual) o nada (racha conjunta: protegido solo si lo está la pareja entera)
+  const isProt=(d)=>who?isProtectedDay(who,d):(isProtectedDay('Rafa',d)&&isProtectedDay('María',d));
+  const xpLast=data.todayXP||0;
+  const lastProtected=isProt(dateStrToDate(data.lastDate));
+  let lastResult;
+  if(lastProtected&&xpLast<goodMin){
+    // Día protegido sin llegar a "bueno": no cuenta ni a favor ni en contra de la racha
+    lastResult={result:'protected',isContinuation:false};
+    console.log(`   ÚLTIMO DÍA: protegido (XP: ${xpLast}) → sin efecto`);
+  }else{
+    lastResult=finalizeDayResult(data,xpLast,goodMin,neutralMin,perfectMin);
+    console.log(`   ÚLTIMO DÍA: ${lastResult.result} (XP: ${xpLast})`);
+  }
+
+  const gapDays=daysBetween(data.lastDate,today)-1;
+  let missingDays=0,gapCount=0;
+  const base=dateStrToDate(data.lastDate);
+  for(let k=1;k<=gapDays;k++){
+    const d=new Date(base);d.setDate(base.getDate()+k);
+    if(isProt(d))continue; // viernes/sábado/festivo vacío: no se penaliza
     finalizeDayResult(data,0,goodMin,neutralMin,perfectMin);
     gapCount++;
-    gapDays--;
+    if(d>=HP_GAP_START)missingDays++;
   }
-  if(gapCount>0) console.log(`   Se rellenaron ${gapCount} días como "malo"`);
-  
+  console.log(`   Días vacíos intermedios: ${gapDays}, penalizados: ${gapCount}`);
+
   // Día que se está cerrando: applyDayHp lo necesita para sumar su XP
-  return {...lastResult,day:data.lastDate,missingDays};
+  return {...lastResult,day:data.lastDate,missingDays,lastProtected};
 }
 
 function finalizeDayResult(data,xpThatDay,goodMin,neutralMin,perfectMin){
@@ -5867,6 +5924,10 @@ async function applyDayHp(person,streakResult){
   }else{
     delta=-HP_LOSS_BAD;
     reason=`Día malo (<${STREAK_NEUTRAL_MIN} XP)`;
+  }
+  if(streakResult.lastProtected&&delta<0){
+    delta=0;
+    reason=`Día protegido (viernes, sábado o festivo): no resta vida`;
   }
   const missing = streakResult.missingDays || 0;
   if(missing>0){
