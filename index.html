@@ -2426,11 +2426,15 @@ async function finishInit(){
   scheduleStreakCheckAtMidnight();  // Agendar para mañana a las 00:00
   // (catálogo de pareja ya iniciado por initPersonalRewards arriba)
   // Real-time listeners FIRST
+  let _tasksFirst,_histFirst;
+  const tasksFirstP=new Promise(r=>{_tasksFirst=r;});
+  const histFirstP=new Promise(r=>{_histFirst=r;});
   unsubTasks=onSnapshot(collection(db,'tasks'),snap=>{
     tasks=[];
     snap.forEach(d=>tasks.push({...d.data(),id:d.id}));
     renderAll();
-  },err=>{console.error('listener tasks',err);showToast('⚠️ Sin conexión con las tareas. Cierra y abre la app si no se arregla.');});
+    _tasksFirst();
+  },err=>{_tasksFirst();console.error('listener tasks',err);showToast('⚠️ Sin conexión con las tareas. Cierra y abre la app si no se arregla.');});
   unsubHist=onSnapshot(query(collection(db,'history'),where('ts','>=',Date.now()-90*86400000),orderBy('ts','desc')),snap=>{
     history=[];
     snap.forEach(d=>history.push({...d.data(),id:d.id}));
@@ -2438,7 +2442,8 @@ async function finishInit(){
     renderHist();
     renderResumen();
     renderDashboard();
-  },err=>{console.error('listener history',err);showToast('⚠️ Sin conexión con el historial. Cierra y abre la app si no se arregla.');});
+    _histFirst();
+  },err=>{_histFirst();console.error('listener history',err);showToast('⚠️ Sin conexión con el historial. Cierra y abre la app si no se arregla.');});
   // Contadores en vivo (XP, semanal, mensual, cartera y vida): sin esto cada móvil conservaba
   // la copia del arranque y, al guardar, podía pisar con datos viejos los de la otra persona.
   onSnapshot(collection(db,'state'),snap=>{
@@ -2467,6 +2472,10 @@ async function finishInit(){
     renderTrash();
   });
   window._initListenersOn=true;
+  // Esperar a la primera tanda de tareas e historial (máx. 8 s) antes de quitar la pantalla de carga:
+  // así lo primero que se ve ya son los datos reales y no una pantalla vacía.
+  await Promise.race([Promise.all([tasksFirstP,histFirstP]),new Promise(r=>setTimeout(r,8000))]);
+  try{updateHeader();['Rafa','María'].forEach(pp=>updateHpBar(pp));renderAll();}catch(e){console.error('refresco final',e);}
   // Auto-reset check LAST (after listeners are set up)
   checkWeeklyReset();
 }
