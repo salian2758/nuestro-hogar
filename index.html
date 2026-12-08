@@ -1271,6 +1271,11 @@ body[data-app-theme="pulido"] .assign-btn{border-radius:10px;font-weight:600;pad
       <div class="notif-label">Hora del recordatorio</div>
       <input class="fi" id="notif-time" type="time" value="20:00" style="width:100px;" onchange="saveNotifTime()">
     </div>
+    <div class="notif-row" style="margin-top:8px;">
+      <div><div class="notif-label">Registro de avisos <span class="sb sb-r" id="notif-unread-count"></span></div><div class="notif-sub">El número del icono son los avisos sin leer</div></div>
+      <button class="logout-btn" onclick="markAllNotifRead()">Marcar leídos</button>
+    </div>
+    <div id="notif-log-list" style="margin-bottom:14px;"></div>
 
     <!-- PAPELERA -->
     <div class="stitle">Papelera <span class="sb sb-g" id="trash-count"></span></div>
@@ -3507,6 +3512,7 @@ function scheduleNotif(){
   setTimeout(()=>{
     const pending=tasks.filter(t=>!t.done&&(t.freq==='Diaria'||t.freq==='Semanal'));
     if(pending.length>0&&Notification.permission==='granted'){
+      logNotif('Recordatorio diario',`Quedan ${pending.length} tarea${pending.length>1?'s':''} pendiente${pending.length>1?'s':''}`);
       new Notification('🏠 Nuestro Hogar',{body:`Quedan ${pending.length} tarea${pending.length>1?'s':''} pendiente${pending.length>1?'s':''}`,icon:'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">🏠</text></svg>'});
     }
     scheduleNotif();
@@ -3539,6 +3545,7 @@ function schedulePlanReminders(){
     if(msUntil>0&&msUntil<=horizonMs){
       const timeoutId=setTimeout(()=>{
         const personTxt=p.person==='ambos'?'':` (${p.person})`;
+        logNotif('Plan',`${p.title}${personTxt}${p.time?' · '+p.time:''}`);
         new Notification('🏠 Nuestro Hogar — Plan',{body:`${p.title}${personTxt}${p.time?' · '+p.time:''}`,icon:'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">📅</text></svg>'});
         planReminderShown.add(p.id);
       },msUntil);
@@ -6993,16 +7000,39 @@ window.showToast=(msg)=>{
 // ═══════════════════════════════════════════════
 
 // Actualizar badge del icono con HP actual
+// Registro de avisos (en este móvil). El número del icono = avisos sin leer.
+function getNotifLog(){try{return JSON.parse(safeGetItem('notifLog','[]'))||[];}catch(e){return [];}}
+function saveNotifLog(l){safeSetItem('notifLog',JSON.stringify(l.slice(0,50)));}
+function logNotif(title,body){
+  const l=getNotifLog();
+  l.unshift({id:Date.now()+Math.random(),ts:Date.now(),title,body,read:false});
+  saveNotifLog(l);
+  renderNotifLog();
+}
+function renderNotifLog(){
+  const l=getNotifLog();
+  const unread=l.filter(x=>!x.read).length;
+  const cnt=document.getElementById('notif-unread-count');
+  if(cnt)cnt.textContent=unread?unread:'';
+  const box=document.getElementById('notif-log-list');
+  if(box){
+    box.innerHTML=l.length?l.slice(0,15).map(x=>{
+      const d=new Date(x.ts);
+      const when=d.toLocaleDateString('es-ES')+' '+d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
+      return `<div class="notif-row" style="margin-bottom:6px;${x.read?'opacity:.55;':''}" onclick="markNotifRead('${x.id}')"><div><div class="notif-label">${x.read?'':'● '}${x.title}</div><div class="notif-sub">${x.body} · ${when}</div></div></div>`;
+    }).join(''):'<div class="notif-sub" style="padding:4px 2px;">Aún no hay avisos.</div>';
+  }
+  updateHpBadge();
+}
+window.markNotifRead=(id)=>{const l=getNotifLog();l.forEach(x=>{if(String(x.id)===String(id))x.read=true;});saveNotifLog(l);renderNotifLog();};
+window.markAllNotifRead=()=>{const l=getNotifLog();l.forEach(x=>{x.read=true;});saveNotifLog(l);renderNotifLog();};
 async function updateHpBadge(){
-  if(!navigator.setAppBadge)return; // No soportado
+  // El globo del icono muestra los avisos sin leer (antes mostraba la vida media y no se podía quitar)
+  if(!navigator.setAppBadge)return;
   try{
-    const totalHp=Object.values(hpState).reduce((a,b)=>a+(b??HP_INITIAL),0);
-    const avgHp=Math.round(totalHp/2);
-    if(avgHp>0){
-      await navigator.setAppBadge(avgHp);
-    }else{
-      await navigator.clearAppBadge();
-    }
+    const unread=getNotifLog().filter(x=>!x.read).length;
+    if(unread>0){await navigator.setAppBadge(unread);}
+    else{await navigator.clearAppBadge();}
   }catch(e){}
 }
 
@@ -7335,7 +7365,7 @@ onAuthStateChanged(auth,async user=>{
     }
     handleShortcutNavigation();
     requestNotificationPermission();
-    updateHpBadge();
+    renderNotifLog(); // pinta el registro y deja el globo del icono = avisos sin leer
   }else{
     document.querySelectorAll('.screen').forEach(s=>{s.style.display='none';});
     document.getElementById('main-header').style.display='none';
