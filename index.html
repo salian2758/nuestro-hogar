@@ -1277,15 +1277,21 @@ body[data-app-theme="pulido"] .assign-btn{border-radius:10px;font-weight:600;pad
     </div>
     <div id="notif-log-list" style="margin-bottom:14px;"></div>
 
-    <!-- AJUSTE MANUAL DE VIDA -->
-    <div class="stitle">Ajuste manual de vida</div>
+    <!-- AJUSTE MANUAL DE VIDA Y NIVEL -->
+    <div class="stitle">Ajuste manual de vida y nivel</div>
+    <div class="notif-sub" style="margin-bottom:6px;">Deja en blanco lo que no quieras cambiar.</div>
     <div class="notif-row" style="gap:8px;">
-      <div class="notif-label" style="flex:1;">Rafa</div>
-      <input class="fi" id="adj-hp-rafa" type="number" min="1" max="100" inputmode="numeric" value="72" style="width:80px;">
-      <div class="notif-label" style="flex:1;margin-left:8px;">María</div>
-      <input class="fi" id="adj-hp-maria" type="number" min="1" max="100" inputmode="numeric" value="85" style="width:80px;">
+      <div class="notif-label" style="width:48px;">Rafa</div>
+      <input class="fi" id="adj-hp-rafa" type="number" min="1" max="100" inputmode="numeric" placeholder="Vida" value="72" style="width:70px;">
+      <input class="fi" id="adj-lvl-rafa" type="number" min="1" max="15" inputmode="numeric" placeholder="Nivel" style="width:70px;">
     </div>
-    <button class="logout-btn" style="margin:6px 0 14px;" onclick="applyManualHp()">Aplicar vida</button>
+    <div class="notif-row" style="gap:8px;margin-top:6px;">
+      <div class="notif-label" style="width:48px;">María</div>
+      <input class="fi" id="adj-hp-maria" type="number" min="1" max="100" inputmode="numeric" placeholder="Vida" value="85" style="width:70px;">
+      <input class="fi" id="adj-lvl-maria" type="number" min="1" max="15" inputmode="numeric" placeholder="Nivel" style="width:70px;">
+    </div>
+    <button class="logout-btn" style="margin:6px 0 8px;" onclick="applyManualHp()">Aplicar</button>
+    <div class="notif-sub" id="deaths-log" style="margin-bottom:14px;"></div>
 
     <!-- PAPELERA -->
     <div class="stitle">Papelera <span class="sb sb-g" id="trash-count"></span></div>
@@ -7035,25 +7041,52 @@ function renderNotifLog(){
   updateHpBadge();
 }
 window.applyManualHp=async()=>{
-  const vals={Rafa:parseInt(document.getElementById('adj-hp-rafa').value,10),María:parseInt(document.getElementById('adj-hp-maria').value,10)};
+  const num=id=>{const v=parseInt(document.getElementById(id).value,10);return isNaN(v)?null:v;};
+  const hp={Rafa:num('adj-hp-rafa'),María:num('adj-hp-maria')};
+  const lv={Rafa:num('adj-lvl-rafa'),María:num('adj-lvl-maria')};
+  const maxLvl=LEVEL_XP_CURVE.length;
   for(const p of ['Rafa','María']){
-    if(isNaN(vals[p])||vals[p]<1||vals[p]>HP_MAX){showToast('Pon un número de 1 a '+HP_MAX+' en cada uno');return;}
+    if(hp[p]!==null&&(hp[p]<1||hp[p]>HP_MAX)){showToast('La vida va de 1 a '+HP_MAX);return;}
+    if(lv[p]!==null&&(lv[p]<1||lv[p]>maxLvl)){showToast('El nivel va de 1 a '+maxLvl);return;}
   }
-  if(!confirm(`¿Poner la vida de Rafa en ${vals.Rafa} y la de María en ${vals.María}?`))return;
-  const before={Rafa:hpState.Rafa??HP_INITIAL,María:hpState.María??HP_INITIAL};
+  const parts=[];
   for(const p of ['Rafa','María']){
-    hpState[p]=vals[p];
-    hpDead[p]=false;
+    if(hp[p]!==null)parts.push(`${p}: vida ${hp[p]}`);
+    if(lv[p]!==null)parts.push(`${p}: nivel ${lv[p]}`);
   }
+  if(!parts.length){showToast('No hay nada que cambiar');return;}
+  if(!confirm('¿Aplicar este ajuste?\n'+parts.join('\n')))return;
   try{
-    await saveHpState();
+    const before={Rafa:hpState.Rafa??HP_INITIAL,María:hpState.María??HP_INITIAL};
+    let hpChanged=false,lvChanged=false;
     for(const p of ['Rafa','María']){
-      if(before[p]!==vals[p])await recordHpChange(p,before[p],vals[p],'✏️ Ajuste manual','manual');
+      if(hp[p]!==null){hpState[p]=hp[p];hpDead[p]=false;hpChanged=true;}
+      if(lv[p]!==null){
+        // Mismo cálculo que usa el KO: inicio del nivel elegido + el punto de reseteo del avatar
+        xpState[p]=(userLevelOverride[p]||0)+(LEVEL_XP_CURVE[lv[p]-1]||0);
+        lvChanged=true;
+      }
+    }
+    if(hpChanged)await saveHpState();
+    if(lvChanged)await setDoc(doc(db,'state','xp'),xpState);
+    for(const p of ['Rafa','María']){
+      if(hp[p]!==null&&before[p]!==hp[p])await recordHpChange(p,before[p],hp[p],'✏️ Ajuste manual','manual');
       updateHpBar(p);
     }
-    showToast('Vida actualizada ✓');
-  }catch(e){showToast('⚠️ No se pudo guardar. Inténtalo de nuevo.');}
+    updateHeader();
+    showToast('Ajuste aplicado ✓');
+  }catch(e){console.error(e);showToast('⚠️ No se pudo guardar. Inténtalo de nuevo.');}
 };
+async function renderDeathsLog(){
+  const el=document.getElementById('deaths-log');
+  if(!el)return;
+  try{
+    const snap=await getDoc(doc(db,'state','deaths'));
+    if(!snap.exists()){el.textContent='';return;}
+    const list=Object.values(snap.data()).filter(x=>x&&x.ts).sort((a,b)=>b.ts-a.ts).slice(0,6);
+    el.innerHTML=list.length?'Últimas caídas (KO): '+list.map(x=>`${x.person} Nv.${x.levelBefore}→${x.levelAfter} (${x.date})`).join(' · '):'';
+  }catch(e){}
+}
 window.markNotifRead=(id)=>{const l=getNotifLog();l.forEach(x=>{if(String(x.id)===String(id))x.read=true;});saveNotifLog(l);renderNotifLog();};
 window.markAllNotifRead=()=>{const l=getNotifLog();l.forEach(x=>{x.read=true;});saveNotifLog(l);renderNotifLog();};
 async function updateHpBadge(){
@@ -7396,6 +7429,7 @@ onAuthStateChanged(auth,async user=>{
     handleShortcutNavigation();
     requestNotificationPermission();
     renderNotifLog(); // pinta el registro y deja el globo del icono = avisos sin leer
+    renderDeathsLog();
   }else{
     document.querySelectorAll('.screen').forEach(s=>{s.style.display='none';});
     document.getElementById('main-header').style.display='none';
