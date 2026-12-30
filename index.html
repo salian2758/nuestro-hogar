@@ -1284,13 +1284,16 @@ body[data-app-theme="pulido"] .assign-btn{border-radius:10px;font-weight:600;pad
       <div class="notif-label" style="width:48px;">Rafa</div>
       <input class="fi" id="adj-hp-rafa" type="number" min="1" max="100" inputmode="numeric" placeholder="Vida" value="72" style="width:70px;">
       <input class="fi" id="adj-lvl-rafa" type="number" min="1" max="15" inputmode="numeric" placeholder="Nivel" style="width:70px;">
+      <input class="fi" id="adj-wal-rafa" type="number" min="0" inputmode="numeric" placeholder="Cartera" style="width:80px;">
     </div>
     <div class="notif-row" style="gap:8px;margin-top:6px;">
       <div class="notif-label" style="width:48px;">María</div>
       <input class="fi" id="adj-hp-maria" type="number" min="1" max="100" inputmode="numeric" placeholder="Vida" value="85" style="width:70px;">
       <input class="fi" id="adj-lvl-maria" type="number" min="1" max="15" inputmode="numeric" placeholder="Nivel" style="width:70px;">
+      <input class="fi" id="adj-wal-maria" type="number" min="0" inputmode="numeric" placeholder="Cartera" style="width:80px;">
     </div>
-    <button class="logout-btn" style="margin:6px 0 8px;" onclick="applyManualHp()">Aplicar</button>
+    <button class="logout-btn" style="margin:6px 8px 8px 0;" onclick="applyManualHp()">Aplicar</button>
+    <button class="logout-btn" style="margin:6px 0 8px;" onclick="recoverXpFromHistory()">Recuperar XP del historial</button>
     <div class="notif-sub" id="deaths-log" style="margin-bottom:14px;"></div>
 
     <!-- PAPELERA -->
@@ -1376,7 +1379,7 @@ body[data-app-theme="pulido"] .assign-btn{border-radius:10px;font-weight:600;pad
       <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:8px;">Al llegar a 0 HP 💀</div>
       <div style="background:rgba(239,68,68,0.07);border-radius:10px;border:0.5px solid rgba(239,68,68,0.2);padding:12px;margin-bottom:14px;font-size:12px;color:var(--text2);line-height:1.8;">
         <div>💸 Pierdes la <strong style="color:var(--text);">cartera completa</strong></div>
-        <div>📉 Retrocedes <strong style="color:var(--text);">2 niveles</strong></div>
+        <div>⭐ Tu XP y tu nivel <strong style="color:var(--text);">no se pierden</strong></div>
         <div>🔒 No puedes ganar XP ni acceder a premios</div>
         <div>📅 Sí puedes ver tareas y calendario</div>
         <div style="margin-top:6px;padding-top:6px;border-top:0.5px solid rgba(239,68,68,0.15);">Para resucitar: 1 tarea + 1 detalle de los catálogos de abajo.</div>
@@ -1461,7 +1464,7 @@ body[data-app-theme="pulido"] .assign-btn{border-radius:10px;font-weight:600;pad
 <div id="ko-screen" style="display:none;position:fixed;inset:0;z-index:900;background:#0a0806;flex-direction:column;align-items:center;justify-content:center;padding:32px 24px;text-align:center;overflow-y:auto;">
   <div style="font-size:60px;margin-bottom:12px;">💀</div>
   <div style="font-size:20px;font-weight:800;color:#F87171;margin-bottom:8px;">Has caído</div>
-  <div style="font-size:12px;color:#A89A8C;margin-bottom:6px;">Perdiste 2 niveles y tu cartera.</div>
+  <div style="font-size:12px;color:#A89A8C;margin-bottom:6px;">Perdiste tu cartera. Tu XP y tu nivel se mantienen.</div>
   <div style="font-size:11px;color:rgba(168,154,140,0.6);margin-bottom:20px;" id="ko-death-count"></div>
   <div style="background:#1E1A16;border-radius:14px;border:1px solid rgba(248,113,113,0.2);padding:16px;width:100%;max-width:340px;margin-bottom:16px;">
     <div style="font-size:11px;color:#F87171;font-weight:700;text-transform:uppercase;letter-spacing:.08em;margin-bottom:12px;">Penitencia</div>
@@ -1989,10 +1992,10 @@ async function giveDaily100XpReward(){
     xpMonthly[person]=(xpMonthly[person]||0)+DAILY_100_XP_REWARD;
     wallet[person]=(wallet[person]||0)+DAILY_100_XP_REWARD;
   }
-  await setDoc(doc(db,'state','xp'),xpState);
-  await setDoc(doc(db,'state','xpWeekly'),xpWeekly);
-  await setDoc(doc(db,'state','xpMonthly'),xpMonthly);
-  await setDoc(doc(db,'state','wallet'),wallet);
+  await setStateDoc('xp',xpState);
+  await setStateDoc('xpWeekly',xpWeekly);
+  await setStateDoc('xpMonthly',xpMonthly);
+  await setStateDoc('wallet',wallet);
 }
 
 function showDailyGoalRewardBanner(msg){
@@ -2347,6 +2350,21 @@ let xpWeekly={Rafa:0,María:0};
 let xpMonthly={Rafa:0,María:0};
 let wallet={Rafa:0,María:0};
 let userTheme={Rafa:'hogar',María:'hogar'};
+// Copia de lo último que hay en el servidor (xp, semanal, mensual, cartera, vida).
+// Al guardar solo se escriben los campos que han cambiado respecto a esa copia, así un móvil
+// con datos viejos ya no pisa los de la otra persona (antes cada guardado reescribía todo).
+const _srvState={};
+async function setStateDoc(name,obj){
+  const prev=_srvState[name]||{};
+  const diff={};
+  Object.keys(obj).forEach(k=>{
+    if(obj[k]===undefined)return;
+    if(JSON.stringify(obj[k])!==JSON.stringify(prev[k]))diff[k]=obj[k];
+  });
+  if(!Object.keys(diff).length)return;
+  await setDoc(doc(db,'state',name),diff,{merge:true});
+  _srvState[name]=Object.assign({},prev,diff);
+}
 let userLevelOverride={Rafa:0,María:0}; // XP "perdido" tras resetear avatar (resta solo visual del nivel)
 let streakData={Rafa:{count:0,lastDate:null},María:{count:0,lastDate:null}};
 let coupleStreakData={count:0,lastDate:null,todayXP:0}; // racha del progreso diario CONJUNTO (no individual)
@@ -2395,6 +2413,7 @@ async function finishInit(){
   const xpSnap=await getDocs(collection(db,'state'));
   xpSnap.forEach(d=>{
     const data=d.data();
+    _srvState[d.id]={...data};
     if(d.id==='xp')xpState={Rafa:data.Rafa||0,María:data.María||0};
     if(d.id==='hp'){hpState={Rafa:data.Rafa!==undefined?data.Rafa:HP_INITIAL,María:data.María!==undefined?data.María:HP_INITIAL};hpDead={Rafa:!!data.deadRafa,María:!!data.deadMaría};hpResurrectionDone={Rafa:{task:!!data.resTaskRafa,detail:!!data.resDetailRafa},María:{task:!!data.resTaskMaría,detail:!!data.resDetailMaría}};
       // Ajuste único (6-dic-2026): quien resucitó con 100 baja a 80 para igualar la regla nueva
@@ -2471,6 +2490,7 @@ async function finishInit(){
   onSnapshot(collection(db,'state'),snap=>{
     let changed=false;
     snap.forEach(d=>{
+      _srvState[d.id]={...d.data()};
       if(d.metadata&&d.metadata.hasPendingWrites)return; // cambio propio aún sin confirmar: no pisarlo
       const data=d.data();
       if(d.id==='xp'){xpState={Rafa:data.Rafa||0,María:data.María||0};changed=true;}
@@ -2479,7 +2499,10 @@ async function finishInit(){
       else if(d.id==='wallet'){wallet={Rafa:data.Rafa||0,María:data.María||0};changed=true;}
       else if(d.id==='hp'){
         hpState={Rafa:data.Rafa!==undefined?data.Rafa:HP_INITIAL,María:data.María!==undefined?data.María:HP_INITIAL};
+        const wasDead=currentUser?!!hpDead[currentUser]:false;
         hpDead={Rafa:!!data.deadRafa,María:!!data.deadMaría};
+        hpResurrectionDone={Rafa:{task:!!data.resTaskRafa,detail:!!data.resDetailRafa},María:{task:!!data.resTaskMaría,detail:!!data.resDetailMaría}};
+        if(currentUser&&hpDead[currentUser]&&!wasDead){try{showKoScreen();}catch(e){}}
         changed=true;
       }
     });
@@ -2531,14 +2554,14 @@ async function checkWeeklyXPReset(){
       xpState[winner]=(xpState[winner]||0)+25;
       xpMonthly[winner]=(xpMonthly[winner]||0)+25;
       if(loserPct>=70){xpState[loser]=(xpState[loser]||0)+10;xpMonthly[loser]=(xpMonthly[loser]||0)+10;}
-      await setDoc(doc(db,'state','xp'),xpState);
-      await setDoc(doc(db,'state','xpMonthly'),xpMonthly);
+      await setStateDoc('xp',xpState);
+      await setStateDoc('xpMonthly',xpMonthly);
       const weekResult={winner,loser,wrXP:wr,wmXP:wm,loserBonus:loserPct>=70,date:now.toLocaleDateString('es-ES'),ts:Date.now()};
       await setDoc(doc(db,'state','lastWeekResult'),weekResult);
     }
     // Reset weekly XP
     xpWeekly={Rafa:0,María:0};
-    await setDoc(doc(db,'state','xpWeekly'),xpWeekly);
+    await setStateDoc('xpWeekly',xpWeekly);
     await setDoc(doc(db,'state','lastWeeklyXPReset'),{date:now.toISOString(),weekKey:currentWeekKey});
     // Show winner banner
     showWeekWinner();
@@ -2564,12 +2587,12 @@ async function checkMonthlyReset(){
     if(mr>0||mm>0){
       const winner=mr>=mm?'Rafa':'María';
       xpState[winner]=(xpState[winner]||0)+50;
-      await setDoc(doc(db,'state','xp'),xpState);
+      await setStateDoc('xp',xpState);
       const monthResult={winner,rXP:mr,mXP:mm,date:now.toLocaleDateString('es-ES'),ts:Date.now()};
       await setDoc(doc(db,'state','lastMonthResult'),monthResult);
     }
     xpMonthly={Rafa:0,María:0};
-    await setDoc(doc(db,'state','xpMonthly'),xpMonthly);
+    await setStateDoc('xpMonthly',xpMonthly);
     await setDoc(doc(db,'state','lastMonthlyReset'),{date:now.toISOString()});
   }
 }
@@ -2923,10 +2946,10 @@ window.undoToggle=async(id)=>{
       }
     }
   }
-  await setDoc(doc(db,'state','xp'),xpState);
-  await setDoc(doc(db,'state','xpWeekly'),xpWeekly);
-  await setDoc(doc(db,'state','xpMonthly'),xpMonthly);
-  await setDoc(doc(db,'state','wallet'),wallet);
+  await setStateDoc('xp',xpState);
+  await setStateDoc('xpWeekly',xpWeekly);
+  await setStateDoc('xpMonthly',xpMonthly);
+  await setStateDoc('wallet',wallet);
   // Revertir también la racha CONJUNTA del día, si la tarea se completó hoy
   const totalAmountRevert=(xpToRevert.Rafa||0)+(xpToRevert.María||0);
   if(totalAmountRevert>0){
@@ -3174,10 +3197,10 @@ window.confirmComplete=async()=>{
       await updateStreak(person,amount);
     }
   }
-  await setDoc(doc(db,'state','xp'),xpState);
-  await setDoc(doc(db,'state','xpWeekly'),xpWeekly);
-  await setDoc(doc(db,'state','xpMonthly'),xpMonthly);
-  await setDoc(doc(db,'state','wallet'),wallet);
+  await setStateDoc('xp',xpState);
+  await setStateDoc('xpWeekly',xpWeekly);
+  await setStateDoc('xpMonthly',xpMonthly);
+  await setStateDoc('wallet',wallet);
   const histId='h'+Date.now();
   const histEntry={
     taskId:id,name:t.name,
@@ -4133,10 +4156,10 @@ window.deleteHistoryEntry=async(histId)=>{
       wallet[person]=Math.max(0,(wallet[person]||0)-amount);
     }
   }
-  await setDoc(doc(db,'state','xp'),xpState);
-  await setDoc(doc(db,'state','xpWeekly'),xpWeekly);
-  await setDoc(doc(db,'state','xpMonthly'),xpMonthly);
-  await setDoc(doc(db,'state','wallet'),wallet);
+  await setStateDoc('xp',xpState);
+  await setStateDoc('xpWeekly',xpWeekly);
+  await setStateDoc('xpMonthly',xpMonthly);
+  await setStateDoc('wallet',wallet);
   // Si la tarea sigue marcada como hecha en este momento, la desmarcamos
   // también — de lo contrario quedaría "hecha" sin haber aportado XP real.
   const liveTask=tasks.find(t=>t.id===entry.taskId);
@@ -4948,9 +4971,9 @@ async function resetAllXP(){
   xpState={Rafa:0,María:0};
   xpWeekly={Rafa:0,María:0};
   xpMonthly={Rafa:0,María:0};
-  await setDoc(doc(db,'state','xp'),xpState);
-  await setDoc(doc(db,'state','xpWeekly'),xpWeekly);
-  await setDoc(doc(db,'state','xpMonthly'),xpMonthly);
+  await setStateDoc('xp',xpState);
+  await setStateDoc('xpWeekly',xpWeekly);
+  await setStateDoc('xpMonthly',xpMonthly);
   // Quitar cualquier offset de reseteo visual de avatar — ya no tiene sentido, el XP real ya es 0
   userLevelOverride={Rafa:0,María:0};
   await setDoc(doc(db,'users_meta','Rafa'),{levelResetOffset:0},{merge:true});
@@ -4982,7 +5005,7 @@ window.confirmResetWallet=()=>{
 };
 async function resetWallet(person){
   wallet[person]=0;
-  await setDoc(doc(db,'state','wallet'),wallet);
+  await setStateDoc('wallet',wallet);
   showToast('Wallet vaciada ✓');
   renderProfile();
 }
@@ -5159,7 +5182,7 @@ window.redeemReward=async(person,id)=>{
   if(myWallet<r.cost){showToast(`Necesitas ${r.cost} XP — tienes ${myWallet}`);return;}
   if(!confirm(`¿Canjear "${r.name}" por ${r.cost} XP de tu wallet?`))return;
   wallet[person]=myWallet-r.cost;
-  await setDoc(doc(db,'state','wallet'),wallet);
+  await setStateDoc('wallet',wallet);
   const owesTo=person==='Rafa'?'María':'Rafa';
   const pendingId='p'+Date.now();
   await setDoc(doc(db,'pending_rewards',pendingId),{name:r.name,redeemedBy:person,owesTo,ts:Date.now()});
@@ -5250,10 +5273,10 @@ async function applyStreakXpReward(person,streakResult){
   xpWeekly[person]=Math.max(0,(xpWeekly[person]||0)+amount);
   xpMonthly[person]=Math.max(0,(xpMonthly[person]||0)+amount);
   wallet[person]=Math.max(0,(wallet[person]||0)+amount);
-  await setDoc(doc(db,'state','xp'),xpState);
-  await setDoc(doc(db,'state','xpWeekly'),xpWeekly);
-  await setDoc(doc(db,'state','xpMonthly'),xpMonthly);
-  await setDoc(doc(db,'state','wallet'),wallet);
+  await setStateDoc('xp',xpState);
+  await setStateDoc('xpWeekly',xpWeekly);
+  await setStateDoc('xpMonthly',xpMonthly);
+  await setStateDoc('wallet',wallet);
   if(amount>0)showToast(`🔥 +${amount} XP por mantener la racha, ${person}`);
 }
 
@@ -5474,10 +5497,10 @@ async function applyCoupleStreakXpReward(streakResult){
     xpMonthly[person]=Math.max(0,(xpMonthly[person]||0)+amount);
     wallet[person]=Math.max(0,(wallet[person]||0)+amount);
   }
-  await setDoc(doc(db,'state','xp'),xpState);
-  await setDoc(doc(db,'state','xpWeekly'),xpWeekly);
-  await setDoc(doc(db,'state','xpMonthly'),xpMonthly);
-  await setDoc(doc(db,'state','wallet'),wallet);
+  await setStateDoc('xp',xpState);
+  await setStateDoc('xpWeekly',xpWeekly);
+  await setStateDoc('xpMonthly',xpMonthly);
+  await setStateDoc('wallet',wallet);
   if(amount>0)showToast(`🔥 +${amount} XP para cada uno por mantener la racha conjunta`);
 }
 
@@ -5592,10 +5615,10 @@ let shoppingUnsub=null;
 // Antes se llamaba desde las rutas "en progreso al 100%" y "semanal antes de tiempo"
 // pero no existia, asi que esos puntos no se guardaban.
 async function saveXpState(){
-  await setDoc(doc(db,'state','xp'),xpState);
-  await setDoc(doc(db,'state','xpWeekly'),xpWeekly);
-  await setDoc(doc(db,'state','xpMonthly'),xpMonthly);
-  await setDoc(doc(db,'state','wallet'),wallet);
+  await setStateDoc('xp',xpState);
+  await setStateDoc('xpWeekly',xpWeekly);
+  await setStateDoc('xpMonthly',xpMonthly);
+  await setStateDoc('wallet',wallet);
 }
 // Alias: la lista de tareas se pinta con renderAll
 function renderTasks(){ renderAll(); }
@@ -5603,7 +5626,7 @@ function renderTasks(){ renderAll(); }
 async function saveHpState(){
   console.log(`💾 saveHpState: Guardando HP state:`, hpState);
   try{
-    await setDoc(doc(db,'state','hp'),{
+    await setStateDoc('hp',{
       Rafa:hpState.Rafa,María:hpState.María,
       deadRafa:hpDead.Rafa,deadMaría:hpDead.María,fairReset1206:hpFairReset,
       resTaskRafa:hpResurrectionDone.Rafa.task,resDetailRafa:hpResurrectionDone.Rafa.detail,
@@ -6031,16 +6054,13 @@ async function triggerKO(person){
   const hpBefore=hpState[person]??HP_INITIAL;
   hpDead[person]=true;
   hpResurrectionDone[person]={task:false,detail:false};
-  const currentXP=xpState[person]||0;
-  const currentLvl=levelInfo(currentXP,person).level;
-  const targetLvl=Math.max(1,currentLvl-2);
-  xpState[person]=(userLevelOverride[person]||0)+(LEVEL_XP_CURVE[targetLvl-1]||0); // suma el punto de reseteo del avatar para bajar exactamente los niveles previstos
-  xpWeekly[person]=0;xpMonthly[person]=0;wallet[person]=0;
-  await setDoc(doc(db,'state','xp'),xpState);
-  await setDoc(doc(db,'state','xpWeekly'),xpWeekly);
-  await setDoc(doc(db,'state','xpMonthly'),xpMonthly);
-  await setDoc(doc(db,'state','wallet'),wallet);
-  await setDoc(doc(db,'state','deaths'),{[`d${Date.now()}`]:{person,date:new Date().toLocaleDateString('es-ES'),ts:Date.now(),levelBefore:currentLvl,levelAfter:targetLvl}},{merge:true});
+  // Al caer solo se pierde la cartera (lo ahorrado para canjear premios). El XP y el nivel
+  // son trabajo hecho y no se tocan.
+  const lostWallet=wallet[person]||0;
+  const lvl=levelInfo(xpState[person]||0,person).level;
+  wallet[person]=0;
+  await setStateDoc('wallet',wallet);
+  await setDoc(doc(db,'state','deaths'),{[`d${Date.now()}`]:{person,date:new Date().toLocaleDateString('es-ES'),ts:Date.now(),levelBefore:lvl,levelAfter:lvl,walletLost:lostWallet}},{merge:true});
   // Registrar cambio de HP a 0
   await recordHpChange(person,hpBefore,0,'💀 KO - Perdió la cartera','ko');
   await saveHpState();
@@ -6673,10 +6693,10 @@ window.resurrect=async()=>{
     xpMonthly[currentUser]=_deathSimBackup.xpMonthly;
     wallet[currentUser]=_deathSimBackup.wallet;
     hpState[currentUser]=_deathSimBackup.hp;
-    await setDoc(doc(db,'state','xp'),xpState);
-    await setDoc(doc(db,'state','xpWeekly'),xpWeekly);
-    await setDoc(doc(db,'state','xpMonthly'),xpMonthly);
-    await setDoc(doc(db,'state','wallet'),wallet);
+    await setStateDoc('xp',xpState);
+    await setStateDoc('xpWeekly',xpWeekly);
+    await setStateDoc('xpMonthly',xpMonthly);
+    await setStateDoc('wallet',wallet);
     _deathSimBackup=null;
     showToast('🧪 Prueba completada — todo restaurado a como estaba ✓');
   }else{
@@ -7044,21 +7064,24 @@ window.applyManualHp=async()=>{
   const num=id=>{const v=parseInt(document.getElementById(id).value,10);return isNaN(v)?null:v;};
   const hp={Rafa:num('adj-hp-rafa'),María:num('adj-hp-maria')};
   const lv={Rafa:num('adj-lvl-rafa'),María:num('adj-lvl-maria')};
+  const wal={Rafa:num('adj-wal-rafa'),María:num('adj-wal-maria')};
   const maxLvl=LEVEL_XP_CURVE.length;
   for(const p of ['Rafa','María']){
     if(hp[p]!==null&&(hp[p]<1||hp[p]>HP_MAX)){showToast('La vida va de 1 a '+HP_MAX);return;}
     if(lv[p]!==null&&(lv[p]<1||lv[p]>maxLvl)){showToast('El nivel va de 1 a '+maxLvl);return;}
+    if(wal[p]!==null&&wal[p]<0){showToast('La cartera no puede ser negativa');return;}
   }
   const parts=[];
   for(const p of ['Rafa','María']){
     if(hp[p]!==null)parts.push(`${p}: vida ${hp[p]}`);
     if(lv[p]!==null)parts.push(`${p}: nivel ${lv[p]}`);
+    if(wal[p]!==null)parts.push(`${p}: cartera ${wal[p]}`);
   }
   if(!parts.length){showToast('No hay nada que cambiar');return;}
   if(!confirm('¿Aplicar este ajuste?\n'+parts.join('\n')))return;
   try{
     const before={Rafa:hpState.Rafa??HP_INITIAL,María:hpState.María??HP_INITIAL};
-    let hpChanged=false,lvChanged=false;
+    let hpChanged=false,lvChanged=false,walChanged=false;
     for(const p of ['Rafa','María']){
       if(hp[p]!==null){hpState[p]=hp[p];hpDead[p]=false;hpChanged=true;}
       if(lv[p]!==null){
@@ -7067,8 +7090,10 @@ window.applyManualHp=async()=>{
         lvChanged=true;
       }
     }
+    for(const p of ['Rafa','María']){if(wal[p]!==null){wallet[p]=wal[p];walChanged=true;}}
+    if(walChanged)await setStateDoc('wallet',wallet);
     if(hpChanged)await saveHpState();
-    if(lvChanged)await setDoc(doc(db,'state','xp'),xpState);
+    if(lvChanged)await setStateDoc('xp',xpState);
     for(const p of ['Rafa','María']){
       if(hp[p]!==null&&before[p]!==hp[p])await recordHpChange(p,before[p],hp[p],'✏️ Ajuste manual','manual');
       updateHpBar(p);
@@ -7077,6 +7102,28 @@ window.applyManualHp=async()=>{
     showToast('Ajuste aplicado ✓');
   }catch(e){console.error(e);showToast('⚠️ No se pudo guardar. Inténtalo de nuevo.');}
 };
+window.recoverXpFromHistory=async()=>{
+  try{
+    const snap=await getDocs(collection(db,'history'));
+    const sum={Rafa:0,María:0};
+    snap.forEach(d=>{
+      const h=d.data();
+      if(h.xpFor){['Rafa','María'].forEach(p=>{sum[p]+=h.xpFor[p]||0;});}
+      else if(h.person&&sum[h.person]!==undefined)sum[h.person]+=h.pts||0;
+    });
+    let changed=false;
+    for(const p of ['Rafa','María']){
+      const target=sum[p]+(userLevelOverride[p]||0);
+      const cur=xpState[p]||0;
+      if(target<=cur)continue; // nunca se baja el XP
+      if(confirm(`${p}: XP ${cur} → ${target}\n(suma de todo el historial de tareas hechas). ¿Aplicar?`)){
+        xpState[p]=target;changed=true;
+      }
+    }
+    if(changed){await setStateDoc('xp',xpState);updateHeader();showToast('XP recuperado ✓');}
+    else showToast('El historial no suma más XP del que ya tienes');
+  }catch(e){console.error(e);showToast('⚠️ No se pudo leer el historial');}
+};
 async function renderDeathsLog(){
   const el=document.getElementById('deaths-log');
   if(!el)return;
@@ -7084,7 +7131,7 @@ async function renderDeathsLog(){
     const snap=await getDoc(doc(db,'state','deaths'));
     if(!snap.exists()){el.textContent='';return;}
     const list=Object.values(snap.data()).filter(x=>x&&x.ts).sort((a,b)=>b.ts-a.ts).slice(0,6);
-    el.innerHTML=list.length?'Últimas caídas (KO): '+list.map(x=>`${x.person} Nv.${x.levelBefore}→${x.levelAfter} (${x.date})`).join(' · '):'';
+    el.innerHTML=list.length?'Últimas caídas (KO): '+list.map(x=>(x.walletLost!==undefined?`${x.person} perdió ${x.walletLost} de cartera`:`${x.person} Nv.${x.levelBefore}→${x.levelAfter}`)+` (${x.date})`).join(' · '):'';
   }catch(e){}
 }
 window.markNotifRead=(id)=>{const l=getNotifLog();l.forEach(x=>{if(String(x.id)===String(id))x.read=true;});saveNotifLog(l);renderNotifLog();};
